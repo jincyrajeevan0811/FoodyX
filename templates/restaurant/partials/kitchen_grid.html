@@ -4,6 +4,7 @@
 <div class="kds-grid">
   {% for t in tickets %}
   <div class="kot {{ t.status }}">
+    <div class="kot-stage">{% if t.status == "new" %}<i data-lucide="sparkles" class="icon-sm"></i>New ticket{% elif t.status == "preparing" %}<i data-lucide="flame" class="icon-sm"></i>Cooking{% else %}<i data-lucide="circle-check" class="icon-sm"></i>Ready · waiting for pickup{% endif %}</div>
     <div class="kot-head">
       <b>{{ t.order.place_label }}</b>
       <span class="small" style="opacity:.85">#{{ t.order.number }} · KOT {{ t.kot_no }}</span>
@@ -13,19 +14,23 @@
       {% for it in t.items %}
       <div class="kot-item{% if it.kot_status != t.status %} done{% endif %}">
         <span class="q">{{ it.qty }}×</span>
-        <span style="flex:1">{{ it.name }}{% if it.note %}<span class="note">⚑ {{ it.note }}</span>{% endif %}</span>
+        <span style="flex:1">{{ it.name }}{% if it.diner %}<span class="diner">for {{ it.diner }}</span>{% endif %}{% if it.note %}<span class="note">⚑ {{ it.note }}</span>{% endif %}</span>
         {% if it.station %}<span class="pill tiny">{{ it.station }}</span>{% endif %}
       </div>
       {% endfor %}
     </div>
     <div class="kot-foot">
       <span>{{ t.order.get_order_type_display }} · {{ t.by }}</span>
+      {% if t.status == "ready" %}
+      <span class="kot-wait right"><i data-lucide="hand-platter" class="icon-sm"></i>Waiting for {{ t.waiter }}</span>
+      {% else %}
       <form method="post" action="{% url 'restaurant:kitchen_advance' t.order.pk t.kot_no %}" data-kot-form class="right">
         {% csrf_token %}<input type="hidden" name="station" value="{{ station }}">
-        <button class="btn btn-sm {% if t.status == 'ready' %}btn-primary{% else %}btn-dark{% endif %}">
-          {% if t.status == "new" %}Start cooking{% elif t.status == "preparing" %}Mark ready{% else %}Picked up{% endif %}
+        <button class="btn btn-sm kot-btn">
+          {% if t.status == "new" %}<i data-lucide="flame" class="icon-sm"></i>Start cooking{% else %}<i data-lucide="bell-ring" class="icon-sm"></i>Mark ready{% endif %}
         </button>
       </form>
+      {% endif %}
     </div>
   </div>
   {% endfor %}

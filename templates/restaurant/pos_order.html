@@ -13,6 +13,18 @@
   {% endif %}
 {% endblock %}
 {% block content %}
+{% if table and other_parties or table and new_party %}
+<div class="party-bar mb-3">
+  <i data-lucide="users-round" class="icon-sm"></i>
+  <span><b>{{ table.name }} is shared.</b> {% if new_party %}You're starting a separate order with its own bill.{% else %}Each group has its own order and bill.{% endif %}</span>
+  <span class="right row" style="gap:6px;flex-wrap:wrap">
+    {% for p in other_parties %}<a class="pill" href="{% url 'restaurant:pos_order' p.pk %}">#{{ p.number }}{% if p.party_label %} · {{ p.party_label }}{% endif %}</a>{% endfor %}
+    {% if order %}<a class="btn btn-sm btn-outline" href="{% url 'restaurant:pos_table' table.pk %}?new=1"><i data-lucide="plus" class="icon-sm"></i>Separate order</a>{% endif %}
+  </span>
+</div>
+{% elif table and order %}
+<div class="row mb-3"><a class="btn btn-sm btn-ghost right" href="{% url 'restaurant:pos_table' table.pk %}?new=1"><i data-lucide="user-plus" class="icon-sm"></i>Separate order at {{ table.name }}</a></div>
+{% endif %}
 {% if opened_as_owner %}<div class="alert alert-blue mb-3"><i data-lucide="shield" class="icon-sm"></i>Opened as owner. {{ table.locked_by.display_name }} keeps the table.</div>{% endif %}
 {% if dup %}
 <div class="alert alert-amber mb-3" style="align-items:center">
@@ -56,6 +68,7 @@
       <input type="hidden" name="order_type" value="{{ order_type }}">
       {% if order %}<input type="hidden" name="order_id" value="{{ order.pk }}">{% endif %}
       {% if table %}<input type="hidden" name="table_id" value="{{ table.pk }}">{% endif %}
+      {% if new_party %}<input type="hidden" name="new_party" value="1">{% endif %}
 
       {% if not order %}
       <div style="padding:14px 18px;border-bottom:1px solid var(--line-2)" class="stack" >
@@ -76,7 +89,7 @@
           {{ it.food_type|food_dot }}
           <div style="flex:1;min-width:0">
             <div class="tl-name">{{ it.qty }} × {{ it.name }}</div>
-            <div class="tl-sub">KOT {{ it.kot_no }} · {{ it.get_kot_status_display }}{% if it.note %} · “{{ it.note }}”{% endif %}</div>
+            <div class="tl-sub">KOT {{ it.kot_no }} · {{ it.get_kot_status_display }}{% if it.diner %} · <i data-lucide="user-round" class="icon-sm" style="vertical-align:-2px"></i>{{ it.diner }}{% endif %}{% if it.note %} · “{{ it.note }}”{% endif %}</div>
           </div>
           <div class="text-right">
             <div class="strong num">{{ it.line_total|inr }}</div>

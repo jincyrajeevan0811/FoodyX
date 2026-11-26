@@ -106,6 +106,10 @@ class Restaurant(models.Model):
         return bool(plan and plan.has_feature(code))
 
     @property
+    def has_feature_delivery(self):
+        return self.has_feature("delivery")
+
+    @property
     def half_gst_percent(self):
         return self.gst_percent / 2
 
@@ -317,6 +321,13 @@ class Order(models.Model):
     merged_into = models.ForeignKey(
         "self", null=True, blank=True, on_delete=models.SET_NULL, related_name="merged_orders"
     )
+    # Group ("team") ordering at a shared table: each open order on a table is
+    # one party. A QR guest can join an existing party or keep a separate one.
+    party_name = models.CharField(max_length=60, blank=True)
+    join_target = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.SET_NULL, related_name="join_requests"
+    )
+    separate_party = models.BooleanField(default=False)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="orders_taken"
     )
@@ -376,6 +387,29 @@ class Order(models.Model):
         return self.get_order_type_display()
 
     @property
+    def party_label(self):
+        return self.party_name or self.customer_name or ""
+
+    @property
+    def diner_names(self):
+        """Everyone who ordered on this order (team members), first diner first."""
+        names = []
+        for n in [self.customer_name, *self.items.exclude(diner="").values_list("diner", flat=True),
+                  *self.merged_orders.exclude(customer_name="").values_list("customer_name", flat=True)]:
+            n = (n or "").strip()
+            if n and n not in names:
+                names.append(n)
+        return names
+
+    def resolved(self):
+        """Follow merges to the order that now holds the items."""
+        order, seen = self, set()
+        while order.merged_into_id and order.pk not in seen:
+            seen.add(order.pk)
+            order = order.merged_into
+        return order
+
+    @property
     def age_minutes(self):
         return int((timezone.now() - self.created_at).total_seconds() // 60)
 
@@ -397,6 +431,8 @@ class Order(models.Model):
             return "In kitchen"
         if "ready" in statuses:
             return "Ready"
+        if "picked" in statuses:
+            return "Picked up"
         return "Served"
 
     def recalc(self, save=True):
@@ -439,6 +475,7 @@ class OrderItem(models.Model):
         ("new", "New"),
         ("preparing", "Preparing"),
         ("ready", "Ready"),
+        ("picked", "Picked up"),
         ("served", "Served"),
         ("cancelled", "Cancelled"),
     ]
@@ -448,6 +485,7 @@ class OrderItem(models.Model):
     price = models.DecimalField(max_digits=9, decimal_places=2)
     qty = models.PositiveIntegerField(default=1)
     note = models.CharField(max_length=120, blank=True)
+    diner = models.CharField(max_length=60, blank=True, help_text="Guest who ordered this (group orders)")
     food_type = models.CharField(max_length=8, default="veg")
     station = models.CharField(max_length=40, blank=True)
     kot_status = models.CharField(max_length=10, choices=KOT_STATUS, default="pending")

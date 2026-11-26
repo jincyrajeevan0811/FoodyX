@@ -14,7 +14,7 @@ from core.utils import log_activity
 from ..models import Area, Coupon, Order, OrderItem, Payment, Table
 from ..services import (
     add_items, find_recent_duplicates, get_or_create_customer, mark_billed, parse_cart,
-    record_payments, release_table, sync_order_status_from_items,
+    record_payments, release_table, sync_order_status_from_items, table_parties,
 )
 from .common import get_order, menu_payload
 
@@ -32,19 +32,22 @@ def _dec(value):
 def pos(request):
     r = request.restaurant
     open_orders = Order.objects.filter(restaurant=r, status__in=Order.OPEN_STATUSES)
-    by_table = {}
-    for o in open_orders.filter(table__isnull=False):
+    by_table, parties = {}, {}
+    for o in open_orders.filter(table__isnull=False, merged_into__isnull=True, join_target__isnull=True).order_by("created_at"):
         by_table.setdefault(o.table_id, o)
+        parties[o.table_id] = parties.get(o.table_id, 0) + 1
     areas = []
     tables = list(Table.objects.filter(restaurant=r).select_related("area", "locked_by"))
     for area in Area.objects.filter(restaurant=r):
         area_tables = [t for t in tables if t.area_id == area.id]
         for t in area_tables:
             t.current = by_table.get(t.id)
+            t.parties = parties.get(t.id, 0)
         areas.append({"area": area, "tables": area_tables})
     loose = [t for t in tables if t.area_id is None]
     for t in loose:
         t.current = by_table.get(t.id)
+        t.parties = parties.get(t.id, 0)
     if loose:
         areas.append({"area": None, "tables": loose})
     counts = {s: sum(1 for t in tables if t.status == s) for s, _ in Table.STATUS_CHOICES}
@@ -70,7 +73,7 @@ def _check_table_lock(request, table):
     return True, False
 
 
-def _order_screen(request, *, table=None, order=None, order_type="dine_in", opened_as_owner=False):
+def _order_screen(request, *, table=None, order=None, order_type="dine_in", opened_as_owner=False, new_party=False):
     r = request.restaurant
     role = request.user.role
     items = list(order.items.select_related("added_by").all()) if order else []
@@ -93,6 +96,8 @@ def _order_screen(request, *, table=None, order=None, order_type="dine_in", open
         "opened_as_owner": opened_as_owner,
         "dup": dup,
         "last_kot": request.GET.get("kot"),
+        "new_party": new_party,
+        "other_parties": [p for p in table_parties(table) if not order or p.pk != order.pk] if table else [],
     })
 
 
@@ -105,10 +110,15 @@ def pos_table(request, pk):
         return redirect("restaurant:pos")
     if as_owner:
         messages.info(request, f"Opened as owner. {table.locked_by.display_name} keeps the table.")
-    order = table.open_order
-    if order:
-        return redirect("restaurant:pos_order", pk=order.pk)
     kind = "room" if table.area and table.area.kind == "room" else "dine_in"
+    if request.GET.get("new"):
+        # A separate party at a table that already has one.
+        return _order_screen(request, table=table, order_type=kind, opened_as_owner=as_owner, new_party=True)
+    parties = table_parties(table)
+    if len(parties) == 1:
+        return redirect("restaurant:pos_order", pk=parties[0].pk)
+    if len(parties) > 1:
+        return render(request, "restaurant/pos_table_parties.html", {"table": table, "parties": parties})
     return _order_screen(request, table=table, order_type=kind, opened_as_owner=as_owner)
 
 
@@ -165,7 +175,9 @@ def pos_send(request):
             return redirect("restaurant:pos_order", pk=order.pk)
     elif table_id:
         table = get_object_or_404(Table, pk=table_id, restaurant=r)
-        order = table.open_order
+        if request.POST.get("new_party") != "1":
+            existing = table_parties(table)
+            order = existing[0] if existing else None
 
     if order is not None and request.POST.get("confirm_dup") != "1":
         dups = find_recent_duplicates(order, cart, user)
@@ -191,7 +203,8 @@ def pos_send(request):
             restaurant=r, order_type=order_type, source="pos", table=table, status="accepted",
             customer_name=name, customer_phone=phone, delivery_address=address,
             guests=max(1, int(request.POST.get("guests") or 1)), note=request.POST.get("note", "")[:255],
-            created_by=user,
+            created_by=user, party_name=name[:60],
+            separate_party=request.POST.get("new_party") == "1",
         )
         if phone:
             order.customer = get_or_create_customer(r, phone, name, address)
@@ -232,7 +245,7 @@ def pos_item_cancel(request, pk, item_pk):
 @require_POST
 def pos_serve(request, pk):
     order = get_order(request, pk)
-    n = order.items.filter(kot_status="ready").update(kot_status="served", status_changed_at=timezone.now())
+    n = order.items.filter(kot_status__in=["ready", "picked"]).update(kot_status="served", status_changed_at=timezone.now())
     sync_order_status_from_items(order)
     messages.success(request, f"{n} item(s) marked as served." if n else "Nothing is ready to serve yet.")
     return redirect("restaurant:pos_order", pk=pk)

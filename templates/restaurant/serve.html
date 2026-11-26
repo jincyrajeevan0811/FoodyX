@@ -1,0 +1,45 @@
+{% extends "layouts/app.html" %}
+{% block page_title %}Ready to serve{% endblock %}
+{% block heading %}Ready to serve{% endblock %}
+{% block subheading %}Food the kitchen has marked ready. Pick it up at the pass, then mark it served at the table.{% endblock %}
+{% block top_actions %}<button class="btn btn-outline btn-sm" id="soundBtn" type="button"><i data-lucide="volume-2" class="icon-sm"></i><span>Sound on</span></button>{% endblock %}
+{% block content %}
+<div class="row wrap between mb-3">
+  <div class="tabs">
+    <a class="tab{% if show == 'mine' %} active{% endif %}" href="?show=mine">My tables</a>
+    <a class="tab{% if show == 'all' %} active{% endif %}" href="?show=all">All waiters <span class="n" style="background:var(--green)">{{ total }}</span></a>
+  </div>
+  <div class="serve-legend small muted">
+    <span><i class="sw ready"></i>Ready at the pass</span>
+    <span><i class="sw picked"></i>On the way to the table</span>
+  </div>
+</div>
+<div id="serveGrid">{% include "restaurant/partials/serve_grid.html" %}</div>
+{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var sound = true;
+  try { sound = localStorage.getItem("fx-serve-sound") !== "off"; } catch (e) {}
+  var btn = document.getElementById("soundBtn");
+  function label() { btn.querySelector("span").textContent = sound ? "Sound on" : "Sound off"; }
+  label();
+  btn.addEventListener("click", function () { sound = !sound; try { localStorage.setItem("fx-serve-sound", sound ? "on" : "off"); } catch (e) {} label(); if (sound) FX.beep(); });
+  var url = "{% url 'restaurant:serve' %}?partial=1&show={{ show }}";
+  function readyCount() { var g = document.querySelector("[data-ready-count]"); return g ? Number(g.getAttribute("data-ready-count")) : 0; }
+  var last = readyCount();
+  FX.poll(url, "#serveGrid", 8000, function () { var n = readyCount(); if (n > last && sound) FX.beep(); last = n; });
+  document.getElementById("serveGrid").addEventListener("submit", function (e) {
+    var f = e.target; if (!f.matches("[data-serve-form]")) return;
+    e.preventDefault();
+    var fd = new FormData(f); if (e.submitter && e.submitter.name) fd.append(e.submitter.name, e.submitter.value);
+    var card = f.closest(".serve-card"); if (card) card.classList.add("leaving");
+    fetch(f.action, { method: "POST", body: fd, headers: { "x-requested-with": "fetch" }, credentials: "same-origin" })
+      .then(function () { return fetch(url, { credentials: "same-origin" }); })
+      .then(function (r) { return r.text(); })
+      .then(function (html) { document.getElementById("serveGrid").innerHTML = html; FX.icons(); last = readyCount(); })
+      .catch(function () { f.submit(); });
+  });
+})();
+</script>
+{% endblock %}

@@ -1,0 +1,50 @@
+{% load foodyx_tags %}
+<div data-ready-count="{{ ready_count }}"></div>
+{% for code, title, cards in sections %}
+{% if cards or code == "mine" %}
+<div class="serve-section">
+  <div class="row mb-2">
+    <h3 style="font-size:15.5px">{% if code == "mine" %}<i data-lucide="user-round-check" class="icon-sm"></i>{% elif code == "unassigned" %}<i data-lucide="user-round-search" class="icon-sm"></i>{% else %}<i data-lucide="user-round" class="icon-sm"></i>{% endif %} {{ title }}</h3>
+    <span class="muted small">{{ cards|length }} order{{ cards|length|pluralize }}</span>
+  </div>
+  {% if cards %}
+  <div class="kds-grid">
+    {% for c in cards %}
+    <div class="serve-card kot {{ c.stage }}">
+      <div class="kot-stage">{% if c.stage == "ready" %}<i data-lucide="bell-ring" class="icon-sm"></i>Ready at the pass{% else %}<i data-lucide="footprints" class="icon-sm"></i>Picked up · take to the table{% endif %}</div>
+      <div class="kot-head">
+        <b>{{ c.order.place_label }}</b>
+        <span class="small">#{{ c.order.number }}{% if c.order.party_label %} · {{ c.order.party_label }}{% endif %}</span>
+        <span class="kot-timer {% if c.minutes >= 8 %}red{% elif c.minutes >= 4 %}amber{% endif %}">{{ c.minutes }}m</span>
+      </div>
+      <div class="kot-body">
+        {% for it in c.items %}
+        <div class="kot-item">
+          <span class="q">{{ it.qty }}×</span>
+          <span style="flex:1">{{ it.name }}{% if it.diner %}<span class="diner">for {{ it.diner }}</span>{% endif %}{% if it.note %}<span class="note">⚑ {{ it.note }}</span>{% endif %}</span>
+          {% badge it.kot_status it.get_kot_status_display %}
+        </div>
+        {% endfor %}
+      </div>
+      <div class="kot-foot">
+        <span>{% if c.waiter %}{{ c.waiter.display_name }}{% else %}Any waiter{% endif %}</span>
+        <form method="post" action="{% url 'restaurant:serve_advance' c.order.pk %}" data-serve-form class="right row" style="gap:6px">
+          {% csrf_token %}
+          {% if c.stage == "ready" %}
+          <button class="btn btn-sm btn-ghost" name="action" value="served" title="Skip pickup and mark everything served">Served</button>
+          <button class="btn btn-sm kot-btn" name="action" value="advance"><i data-lucide="hand-platter" class="icon-sm"></i>Picked up</button>
+          {% else %}
+          <button class="btn btn-sm kot-btn" name="action" value="served"><i data-lucide="circle-check-big" class="icon-sm"></i>Served</button>
+          {% endif %}
+        </form>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="card mb-3"><div class="empty"><div class="em-ico"><i data-lucide="hand-platter"></i></div><b>Nothing to pick up</b>Ready food for your tables appears here with a sound.</div></div>
+  {% endif %}
+</div>
+{% endif %}
+{% endfor %}
+{% if show == "mine" and others_count %}<p class="small muted mt-2">{{ others_count }} more order{{ others_count|pluralize }} ready for other waiters. <a href="?show=all">See all</a></p>{% endif %}

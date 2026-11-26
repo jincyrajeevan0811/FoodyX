@@ -9,7 +9,9 @@ from django.views.decorators.http import require_POST
 
 from core.razorpay import RazorpayError, create_order, to_paise, verify_payment_signature
 from restaurant.models import Coupon, Order, Restaurant, Table, WaiterCall
-from restaurant.services import accept_order, get_or_create_customer, parse_cart, record_payments
+from restaurant.services import (
+    accept_order, get_or_create_customer, merge_pending_into, parse_cart, record_payments, table_parties,
+)
 from restaurant.views.common import menu_payload
 
 
@@ -45,6 +47,21 @@ def _remember(request, order):
 
 
 # ----------------------------------------------------------- QR ordering
+def _parties_for_guest(request, table):
+    """Parties already ordering at this table, split into the guest's own and others'."""
+    mine_ids = set(request.session.get("my_orders", []))
+    own, others = [], []
+    for p in table_parties(table):
+        members = p.diner_names
+        # A party is "mine" when I placed its first order or joined it.
+        is_mine = str(p.public_id) in mine_ids or p.merged_orders.filter(public_id__in=mine_ids).exists() \
+            or p.join_requests.filter(public_id__in=mine_ids).exists()
+        entry = {"order": p, "label": p.party_label or (members[0] if members else f"Order #{p.number}"),
+                 "members": members}
+        (own if is_mine else others).append(entry)
+    return own, others
+
+
 def table_menu(request, token):
     table = get_object_or_404(Table.objects.select_related("restaurant", "area"), qr_token=token)
     r = table.restaurant
@@ -52,11 +69,14 @@ def table_menu(request, token):
         raise Http404
     can_order = _restaurant_open(r) and r.qr_ordering_enabled and r.has_feature("qr_ordering")
     my_orders = Order.objects.filter(public_id__in=request.session.get("my_orders", []), table=table)
+    own, others = _parties_for_guest(request, table)
     return render(request, "storefront/menu.html", {
         "r": r, "table": table, "menu": menu_payload(r, online_only=False), "can_order": can_order,
         "mode": "table", "my_orders": my_orders[:3],
         "post_url": request.path + "order/",
         "offers": [], "bill": _bill_info(r, "table"),
+        # Join-or-separate is offered only when someone else is already ordering here.
+        "other_parties": others, "own_party": own[0] if own else None,
     })
 
 
@@ -76,11 +96,30 @@ def table_order(request, token):
         return redirect("storefront:table_menu", token=token)
     name = request.POST.get("name", "").strip()[:120]
     phone = request.POST.get("phone", "").strip()[:15]
+
+    # Join an existing party at this table, or keep a separate one.
+    own, others = _parties_for_guest(request, table)
+    choice = request.POST.get("join", "")
+    target, separate = None, False
+    if choice == "separate":
+        separate = True
+    elif choice.isdigit():
+        chosen = next((p["order"] for p in own + others if p["order"].pk == int(choice)), None)
+        target = chosen
+    elif own:
+        target = own[0]["order"]  # ordering again: add to my own party
+    elif others:
+        messages.error(request, "Please choose whether to join the order already at this table or keep yours separate.")
+        return redirect("storefront:table_menu", token=token)
+
+    diner = name or "Guest"
     order = Order(
         restaurant=r, table=table, source="qr",
         order_type="room" if table.area and table.area.kind == "room" else "dine_in",
         status="awaiting", customer_name=name, customer_phone=phone,
         note=request.POST.get("note", "").strip()[:255],
+        party_name=(target.party_label if target else diner)[:60],
+        join_target=target, separate_party=separate,
     )
     if phone:
         order.customer = get_or_create_customer(r, phone, name)
@@ -90,11 +129,15 @@ def table_order(request, token):
     for line in cart:
         mi = line["menu_item"]
         OrderItem.objects.create(order=order, menu_item=mi, name=mi.name, price=mi.price, qty=line["qty"],
-                                 note=line["note"], food_type=mi.food_type, station=mi.station, kot_status="pending")
+                                 note=line["note"], diner=diner[:60], food_type=mi.food_type,
+                                 station=mi.station, kot_status="pending")
     order.recalc()
-    if r.qr_auto_accept:
-        accept_order(order)
     _remember(request, order)
+    if target is not None and target.status == "awaiting":
+        # The party's first order isn't accepted yet: send both together.
+        merge_pending_into(order, target)
+    elif r.qr_auto_accept:
+        accept_order(order)
     return redirect("storefront:track", public_id=order.public_id)
 
 
@@ -102,8 +145,12 @@ def table_order(request, token):
 def call_waiter(request, token):
     table = get_object_or_404(Table, qr_token=token)
     reason = request.POST.get("reason", "Call waiter")[:60]
-    if not WaiterCall.objects.filter(table=table, resolved=False).exists():
+    open_call = WaiterCall.objects.filter(table=table, resolved=False).first()
+    if open_call is None:
         WaiterCall.objects.create(restaurant=table.restaurant, table=table, reason=reason)
+    elif reason not in open_call.reason:
+        open_call.reason = f"{open_call.reason} · {reason}"[-60:]
+        open_call.save(update_fields=["reason"])
     if request.headers.get("x-requested-with") == "fetch":
         return JsonResponse({"ok": True})
     messages.success(request, "A waiter is on the way.")
@@ -243,10 +290,7 @@ STEPS = [
 
 def track(request, public_id):
     order = get_object_or_404(Order.objects.select_related("restaurant", "table", "rider"), public_id=public_id)
-    if order.merged_into_id:
-        main = order.merged_into
-    else:
-        main = order
+    main = order.resolved()
     status = main.status
     if status in ("served", "completed") or main.delivery_status == "delivered":
         idx = 4
@@ -260,7 +304,8 @@ def track(request, public_id):
     r = order.restaurant
     return render(request, "storefront/track.html", {
         "order": order, "main": main, "r": r, "steps": steps,
-        "items": order.items.all() if not order.merged_into_id else main.items.exclude(kot_status="cancelled"),
+        "items": main.items.exclude(kot_status="cancelled"),
+        "team": main.diner_names if main.table_id else [],
         "closed": status in ("cancelled", "rejected"),
         "can_pay_online": r.online_payments_ready and r.has_feature("online_payments") and main.payment_status != "paid"
                           and main.total > 0 and status not in ("cancelled", "rejected"),

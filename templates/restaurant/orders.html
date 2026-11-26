@@ -25,14 +25,20 @@
 {% if tab == "awaiting" %}
   <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(320px,1fr))">
   {% for o in page %}
-    <div class="card">
-      <div class="card-head">
-        <div><b style="font-size:16px">{{ o.place_label }}</b><div class="muted tiny">#{{ o.number }} · {{ o.get_source_display }} · {{ o.created_at|timesince }} ago</div></div>
-        <span class="right badge badge-amber">Awaiting</span>
+    <div class="card ocard src-{{ o.source }}{% if o.age_minutes >= 5 %} late{% endif %}">
+      <div class="ocard-head">
+        <span class="ocard-ico"><i data-lucide="{% if o.source == 'qr' %}qr-code{% elif o.order_type == 'delivery' %}bike{% elif o.order_type == 'takeaway' %}shopping-bag{% else %}globe{% endif %}"></i></span>
+        <div><b>{{ o.place_label }}</b><div class="tiny">#{{ o.number }} · {{ o.get_source_display }} · {{ o.created_at|timesince }} ago</div></div>
+        <span class="right ocard-tag"><i data-lucide="hourglass" class="icon-sm"></i>Awaiting</span>
       </div>
-      <div class="card-body" style="padding:10px 20px">
-        {% if o.customer_name or o.customer_phone %}<div class="small mb-2"><i data-lucide="user" class="icon-sm" style="vertical-align:-3px"></i> {{ o.customer_name }} {{ o.customer_phone }}</div>{% endif %}
-        {% for it in o.items.all %}<div class="row small" style="padding:4px 0">{{ it.food_type|food_dot }}<span class="strong">{{ it.qty }} × {{ it.name }}</span>{% if it.note %}<span class="muted">“{{ it.note }}”</span>{% endif %}<span class="right num">{{ it.line_total|inr }}</span></div>{% endfor %}
+      {% if o.join_target_id %}
+      <div class="ocard-party join"><i data-lucide="users-round" class="icon-sm"></i>Joins {{ o.join_target.party_label|default:"the group" }}'s order #{{ o.join_target.number }} · one bill</div>
+      {% elif o.separate_party %}
+      <div class="ocard-party sep"><i data-lucide="user-round" class="icon-sm"></i>Separate order — own bill at {{ o.place_label }}</div>
+      {% endif %}
+      <div class="card-body" style="padding:10px 18px">
+        {% if o.customer_name or o.customer_phone %}<div class="small mb-2 ocard-guest"><i data-lucide="user" class="icon-sm" style="vertical-align:-3px"></i> {{ o.customer_name }} {{ o.customer_phone }}</div>{% endif %}
+        {% for it in o.items.all %}<div class="row small" style="padding:4px 0">{{ it.food_type|food_dot }}<span class="strong">{{ it.qty }} × {{ it.name }}</span>{% if it.diner and it.diner != o.customer_name %}<span class="pill tiny">{{ it.diner }}</span>{% endif %}{% if it.note %}<span class="muted">“{{ it.note }}”</span>{% endif %}<span class="right num">{{ it.line_total|inr }}</span></div>{% endfor %}
         {% if o.delivery_address %}<div class="small muted mt-2"><i data-lucide="map-pin" class="icon-sm" style="vertical-align:-3px"></i> {{ o.delivery_address }}</div>{% endif %}
         {% if o.note %}<div class="small text-amber mt-1">Note: {{ o.note }}</div>{% endif %}
       </div>
@@ -55,8 +61,8 @@
     <thead><tr><th>Order</th><th>Place</th><th>Customer</th><th>Status</th><th>Payment</th><th>Time</th><th class="text-right">Total</th></tr></thead>
     <tbody>
     {% for o in page %}
-      <tr style="cursor:pointer" onclick="location.href='{% url 'restaurant:order_detail' o.pk %}'">
-        <td><span class="t-title">#{{ o.number }}</span><div class="t-sub">{{ o.get_source_display }}{% if o.bill_no %} · {{ o.bill_no }}{% endif %}</div></td>
+      <tr class="st-row st-{{ o.status }}" style="cursor:pointer" onclick="location.href='{% url 'restaurant:order_detail' o.pk %}'">
+        <td><span class="t-title">#{{ o.number }}</span>{% if o.party_label and o.table_id %} <span class="pill tiny">{{ o.party_label }}</span>{% endif %}<div class="t-sub">{{ o.get_source_display }}{% if o.bill_no %} · {{ o.bill_no }}{% endif %}</div></td>
         <td>{{ o.place_label }}</td>
         <td>{{ o.customer_name|default:"—" }}<div class="t-sub">{{ o.customer_phone }}</div></td>
         <td>{% badge o.status o.get_status_display %}</td>

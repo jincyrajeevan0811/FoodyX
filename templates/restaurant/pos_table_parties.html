@@ -1,0 +1,26 @@
+{% extends "layouts/app.html" %}
+{% load foodyx_tags %}
+{% block page_title %}{{ table.name }}{% endblock %}
+{% block heading %}{{ table.name }} · {{ parties|length }} separate orders{% endblock %}
+{% block subheading %}Different groups are sharing this table. Pick the group you're serving.{% endblock %}
+{% block top_actions %}
+  <a class="btn btn-outline btn-sm" href="{% url 'restaurant:pos' %}"><i data-lucide="arrow-left" class="icon-sm"></i>Back</a>
+  <a class="btn btn-primary btn-sm" href="{% url 'restaurant:pos_table' table.pk %}?new=1"><i data-lucide="plus" class="icon-sm"></i>Another separate order</a>
+{% endblock %}
+{% block content %}
+<div class="party-grid">
+  {% for p in parties %}
+  <a class="party-card st-{{ p.status }}" href="{% url 'restaurant:pos_order' p.pk %}">
+    <div class="pc-top">
+      <span class="pc-av">{{ p.party_label|default:"G"|first|upper }}</span>
+      <div><b>{{ p.party_label|default:"Walk-in group" }}</b><div class="small muted">#{{ p.number }} · {{ p.age_display }} ago</div></div>
+      <span class="right">{% badge p.status p.get_status_display %}</span>
+    </div>
+    {% with names=p.diner_names %}{% if names %}
+    <div class="pc-team">{% for n in names %}<span>{{ n }}</span>{% endfor %}</div>
+    {% endif %}{% endwith %}
+    <div class="pc-foot"><span class="small muted">{{ p.active_items.count }} item{{ p.active_items.count|pluralize }} · {{ p.kitchen_status }}</span><b class="num right">{{ p.total|inr }}</b></div>
+  </a>
+  {% endfor %}
+</div>
+{% endblock %}

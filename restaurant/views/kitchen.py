@@ -11,7 +11,8 @@ from ..models import OrderItem
 from ..services import sync_order_status_from_items
 from .common import get_order
 
-FLOW = {"new": "preparing", "preparing": "ready", "ready": "served"}
+# The kitchen only cooks. Pickup and serving belong to the waiter (see serve.py).
+FLOW = {"new": "preparing", "preparing": "ready"}
 RANK = {"new": 0, "preparing": 1, "ready": 2}
 
 
@@ -37,6 +38,10 @@ def _tickets(restaurant, station=""):
         mins = int((now - t["sent_at"]).total_seconds() // 60)
         t["minutes"] = mins
         t["tone"] = "red" if mins >= 20 else ("amber" if mins >= 10 else "ok")
+        if t["status"] == "ready":
+            from .serve import waiter_for
+            w = waiter_for(t["order"])
+            t["waiter"] = w.display_name if w else "next free waiter"
         t["by"] = t["items"][0].added_by.display_name if t["items"][0].added_by else t["order"].get_source_display()
         out.append(t)
     out.sort(key=lambda t: t["sent_at"])
@@ -64,7 +69,7 @@ def kitchen(request):
 def kitchen_advance(request, pk, kot_no):
     order = get_order(request, pk)
     station = request.POST.get("station", "")
-    items = order.items.filter(kot_no=kot_no, kot_status__in=list(RANK))
+    items = order.items.filter(kot_no=kot_no, kot_status__in=list(FLOW))
     if station:
         items = items.filter(station__iexact=station)
     action = request.POST.get("action", "advance")
@@ -78,6 +83,8 @@ def kitchen_advance(request, pk, kot_no):
         if statuses:
             lowest = min(statuses, key=lambda s: RANK[s])
             items.filter(kot_status=lowest).update(kot_status=FLOW[lowest], status_changed_at=now)
+            if FLOW[lowest] == "ready":
+                log_activity(request, "Food ready", f"#{order.number} KOT {kot_no} is ready for the waiter")
     sync_order_status_from_items(order)
     if request.headers.get("x-requested-with") == "fetch":
         return HttpResponse("ok")

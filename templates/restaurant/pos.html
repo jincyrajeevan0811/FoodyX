@@ -4,7 +4,10 @@
 {% block heading %}POS & Tables{% endblock %}
 {% block subheading %}Tap a table to start or continue an order{% endblock %}
 {% block content %}
-<div class="row wrap between mb-3">
+{% if request.GET.pick == "table" %}
+<div class="alert alert-blue mb-3 pick-hint" style="align-items:center"><i data-lucide="mouse-pointer-click" class="icon-sm"></i><span><b>New dine-in order:</b> tap a free table below to start. Tables already in use open their running order.</span><a class="btn btn-sm btn-ghost right" href="{% url 'restaurant:pos' %}">Dismiss</a></div>
+{% endif %}
+<div class="row wrap between mb-3{% if request.GET.pick == 'table' %} picking{% endif %}">
   <div class="legend">
     <span><i style="background:#22c55e"></i>Free {{ counts.free }}</span>
     <span><i style="background:#f59e0b"></i>Occupied {{ counts.occupied }}</span>
@@ -33,7 +36,7 @@
       <a class="tile {{ t.status }}" href="{% url 'restaurant:pos_table' t.pk %}">
         {% if t.locked_by and t.locked_by != request.user %}<span class="t-lock"><i data-lucide="lock" class="icon-sm"></i>{{ t.locked_by.first_name|default:t.locked_by.username }}</span>{% endif %}
         <span class="t-status">{{ t.get_status_display }}</span>
-        <span class="t-name">{{ t.name }}</span>
+        <span class="t-name">{{ t.name }}{% if t.parties > 1 %} <span class="t-parties" title="Separate orders at this table"><i data-lucide="users-round" class="icon-sm"></i>{{ t.parties }}</span>{% endif %}</span>
         {% if t.current %}
           <span class="t-amt num">{{ t.current.total|inr }}</span>
           <span class="t-meta"><i data-lucide="clock" class="icon-sm" style="vertical-align:-3px"></i> {{ t.current.age_display }} · {{ t.current.kitchen_status }}</span>

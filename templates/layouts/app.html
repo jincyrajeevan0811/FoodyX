@@ -19,6 +19,7 @@
         <a class="side-link" href="{{ item.url }}" data-label="{{ item.label|lower }}">
           <i data-lucide="{{ item.icon }}"></i>{{ item.label }}
           {% if item.code == "orders" and awaiting_count %}<span class="count">{{ awaiting_count }}</span>{% endif %}
+          {% if item.code == "serve" and serve_count %}<span class="count count-green">{{ serve_count }}</span>{% endif %}
         </a>
         {% endfor %}
       </div>
@@ -50,7 +51,17 @@
         <div class="jump"><i data-lucide="search"></i><input type="search" placeholder="Jump to…" data-jump aria-label="Jump to a page"><kbd>Ctrl K</kbd></div>
         {% block top_actions %}{% endblock %}
         {% if allowed_modules|has_module:"pos" %}
-        <a class="btn btn-primary btn-sm" href="{% url 'restaurant:pos' %}"><i data-lucide="plus" class="icon-sm"></i><span>New order</span></a>
+        <div class="dropdown new-order-dd" data-dropdown>
+          <button class="btn btn-primary btn-sm" data-dropdown-trigger type="button" aria-haspopup="true"><i data-lucide="plus" class="icon-sm"></i><span>New order</span><i data-lucide="chevron-down" class="icon-sm"></i></button>
+          <div class="dropdown-menu dd-menu">
+            <div class="dd-head">Start a new order</div>
+            <a class="dd-item" href="{% url 'restaurant:pos' %}?pick=table"><span class="no-ico" style="background:var(--brand-50);color:var(--brand-600)"><i data-lucide="armchair" class="icon-sm"></i></span><span><b>Dine-in</b><small>Pick a table on the floor plan</small></span></a>
+            <a class="dd-item" href="{% url 'restaurant:pos_new' 'takeaway' %}"><span class="no-ico" style="background:var(--amber-bg);color:var(--amber)"><i data-lucide="shopping-bag" class="icon-sm"></i></span><span><b>Takeaway</b><small>Counter or parcel order</small></span></a>
+            {% if current_restaurant.has_feature_delivery %}
+            <a class="dd-item" href="{% url 'restaurant:pos_new' 'delivery' %}"><span class="no-ico" style="background:var(--teal-bg);color:var(--teal)"><i data-lucide="bike" class="icon-sm"></i></span><span><b>Home delivery</b><small>Phone order with address</small></span></a>
+            {% endif %}
+          </div>
+        </div>
         {% endif %}
         <div class="dropdown" data-dropdown>
           <button class="icon-btn" data-dropdown-trigger aria-label="Notifications">

@@ -95,9 +95,9 @@ def sync_order_status_from_items(order):
         return
     if statuses <= {"served"}:
         new = "served"
-    elif statuses <= {"ready", "served"}:
+    elif statuses <= {"ready", "picked", "served"}:
         new = "ready"
-    elif "preparing" in statuses or "ready" in statuses:
+    elif statuses & {"preparing", "ready", "picked"}:
         new = "preparing"
     else:
         new = "accepted"
@@ -148,7 +148,7 @@ def complete_order(order):
         order.status = "completed"
         order.completed_at = timezone.now()
     order.save()
-    order.items.filter(kot_status__in=["ready"]).update(kot_status="served")
+    order.items.filter(kot_status__in=["ready", "picked"]).update(kot_status="served")
     if order.table_id:
         table = order.table
         if not table.orders.filter(status__in=Order.OPEN_STATUSES).exclude(pk=order.pk).exists():
@@ -293,19 +293,48 @@ def search_orders(qs, q):
     )
 
 
+def table_parties(table, exclude=None):
+    """Open orders (parties) at a table, oldest first. Merged orders are part
+    of the party they joined, so they are not listed separately."""
+    qs = table.orders.filter(status__in=Order.OPEN_STATUSES, merged_into__isnull=True, join_target__isnull=True).order_by("created_at")
+    if exclude is not None:
+        qs = qs.exclude(pk=exclude.pk)
+    return list(qs)
+
+
+def merge_pending_into(order, target):
+    """Move a not-yet-accepted QR order's items into an awaiting party order."""
+    order.items.filter(kot_status="pending").update(order=target)
+    order.status = "merged"
+    order.merged_into = target
+    order.recalc(save=False)
+    order.save()
+    target.recalc()
+
+
 @transaction.atomic
 def accept_order(order, user=None):
-    """Accept a QR/online order. A QR order for a table that already has a
-    running order is added to that order, so the table keeps one bill."""
+    """Accept a QR/online order and send its items to the kitchen.
+
+    - Joined a party (join_target): the items go onto that party's order.
+    - Chose "separate": the order becomes its own party at the table.
+    - Neither (older orders): added to the table's first running order.
+    The accepting staff member becomes the order's waiter if it has none.
+    """
     now = timezone.now()
     target = order
-    if order.table_id:
-        existing = (
-            order.table.orders.filter(status__in=Order.OPEN_STATUSES).exclude(status="awaiting")
-            .exclude(pk=order.pk).order_by("created_at").first()
-        )
+    if order.join_target_id:
+        joined = order.join_target.resolved()
+        if joined.pk != order.pk and joined.is_open and joined.table_id == order.table_id:
+            target = joined
+    elif order.table_id and not order.separate_party:
+        existing = [p for p in table_parties(order.table, exclude=order) if p.status != "awaiting"]
         if existing:
-            target = existing
+            target = existing[0]
+    if target is not order and target.status == "awaiting":
+        # The party's first order is still waiting too: accept them together.
+        merge_pending_into(order, target)
+        return accept_order(target, user)
     kot = next_kot_no(target)
     order.items.filter(kot_status="pending").update(
         order=target, kot_status="new", sent_at=now, kot_no=kot, status_changed_at=now
@@ -317,10 +346,16 @@ def accept_order(order, user=None):
         order.save()
         if target.status in ("ready", "served"):
             target.status = "accepted"
+        if user is not None and target.created_by_id is None:
+            target.created_by = user
         target.recalc()
     else:
         order.status = "accepted"
-        order.save(update_fields=["status", "updated_at"])
+        fields = ["status", "updated_at"]
+        if user is not None and order.created_by_id is None:
+            order.created_by = user
+            fields.append("created_by")
+        order.save(update_fields=fields)
     if order.table_id:
         t = order.table
         if t.status in ("free", "reserved", "cleaning"):

@@ -11,6 +11,7 @@ from .pos import (  # noqa: F401
     kot_print, pos, pos_bill, pos_cancel_order, pos_complete, pos_discount, pos_item_cancel, pos_new, pos_order, pos_pay,
     pos_send, pos_serve, pos_table, pos_table_close, pos_table_status,
 )
+from .serve import serve, serve_advance  # noqa: F401
 from .setup import (  # noqa: F401
     billing, billing_checkout, billing_invoice, billing_verify, device_edit, device_test, hardware,
     settings_view, staff, staff_edit, staff_permissions, staff_toggle,

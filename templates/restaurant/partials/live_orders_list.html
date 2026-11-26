@@ -7,10 +7,11 @@
 {% if orders %}
 <div class="grid" style="grid-template-columns:repeat(auto-fill,minmax(300px,1fr))">
   {% for o in orders %}
-  <div class="card">
-    <div class="card-head" style="padding:14px 16px">
-      <div><b style="font-size:16px">{{ o.place_label }}</b><div class="muted tiny">#{{ o.number }} · {{ o.get_source_display }}{% if o.created_by %} · {{ o.created_by.display_name }}{% endif %}</div></div>
-      <span class="right">{% badge o.status o.get_status_display %}</span>
+  <div class="card ocard st-{{ o.status }}">
+    <div class="ocard-head">
+      <span class="ocard-ico"><i data-lucide="{% if o.status == 'accepted' %}check{% elif o.status == 'preparing' %}flame{% elif o.status == 'ready' %}bell-ring{% elif o.status == 'served' %}utensils{% elif o.status == 'out_for_delivery' %}bike{% else %}hourglass{% endif %}"></i></span>
+      <div><b>{{ o.place_label }}{% if o.party_label and o.table_id %} · {{ o.party_label }}{% endif %}</b><div class="tiny">#{{ o.number }} · {{ o.get_source_display }}{% if o.created_by %} · {{ o.created_by.display_name }}{% endif %}</div></div>
+      <span class="right ocard-tag">{{ o.get_status_display }}</span>
     </div>
     <div style="padding:6px 16px">
       {% for it in o.items.all %}{% if it.kot_status != "cancelled" %}

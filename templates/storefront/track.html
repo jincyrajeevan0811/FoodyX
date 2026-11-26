@@ -14,18 +14,49 @@
 </header>
 
 <main class="gx-wrap">
-  <section class="tk-hero">
-    <div class="tk-icon{% if not closed and main.status != 'completed' %} live{% endif %}">
-      <i data-lucide="{% if closed %}circle-x{% elif main.status == 'awaiting' %}clipboard-check{% elif main.status == 'accepted' %}check-circle-2{% elif main.status == 'preparing' %}chef-hat{% elif main.status == 'ready' %}bell-ring{% elif main.status == 'out_for_delivery' %}bike{% else %}party-popper{% endif %}"></i>
+  {% with st=main.status %}
+  <section class="tk-hero stage-{% if closed %}closed{% else %}{{ st }}{% endif %}">
+    <div class="tk-anim" aria-hidden="true">
+      {% if closed %}<span class="em em-sad">😕</span>
+      {% elif st == "awaiting" %}<span class="em em-send">📝</span><span class="fx-dots"><i></i><i></i><i></i></span>
+      {% elif st == "accepted" %}<span class="em em-pop">👍</span><span class="fx-burst"></span>
+      {% elif st == "preparing" %}<span class="em em-cook">🍳</span><span class="fx-steam"><i></i><i></i><i></i></span><span class="em-side">👨‍🍳</span>
+      {% elif st == "ready" %}<span class="em em-ring">🛎️</span>
+      {% elif st == "out_for_delivery" %}<span class="fx-road"></span><span class="em em-ride">🛵</span>
+      {% else %}<span class="em em-yum">😋</span><span class="fx-confetti">{% for i in "123456789012" %}<i></i>{% endfor %}</span>{% endif %}
     </div>
-    <h1>{% if closed %}We couldn't take this order{% elif main.status == "awaiting" %}Order sent to the restaurant{% elif main.status == "accepted" %}Order confirmed!{% elif main.status == "preparing" %}Your food is being prepared{% elif main.status == "ready" %}{% if main.order_type == "takeaway" %}Ready for pickup{% else %}Your food is ready{% endif %}{% elif main.status == "out_for_delivery" %}On the way to you{% else %}Enjoy your meal!{% endif %}</h1>
-    <p>{% if closed %}{% if r.phone %}Please call {{ r.phone }} for help.{% else %}Please ask our staff for help.{% endif %}{% elif main.status == "awaiting" %}Waiting for the restaurant to accept — usually under a minute.{% elif main.status == "out_for_delivery" %}Share the code below with the rider.{% elif main.status == "completed" or main.status == "served" %}Thank you for ordering with {{ r.name }}.{% else %}We'll keep this page updated automatically.{% endif %}</p>
+    <h1>{% if closed %}We couldn't take this order{% elif st == "awaiting" %}Order sent to the restaurant{% elif st == "accepted" %}Order confirmed!{% elif st == "preparing" %}Your food is being prepared{% elif st == "ready" %}{% if main.order_type == "takeaway" %}Ready for pickup{% else %}Your food is ready — coming to you{% endif %}{% elif st == "out_for_delivery" %}On the way to you{% else %}Enjoy your meal!{% endif %}</h1>
+    <p>{% if closed %}{% if r.phone %}Please call {{ r.phone }} for help.{% else %}Please ask our staff for help.{% endif %}{% elif st == "awaiting" %}Waiting for the restaurant to accept — usually under a minute.{% elif st == "accepted" %}The kitchen has your order and will start shortly.{% elif st == "preparing" %}Our chefs are cooking it fresh.{% elif st == "ready" %}{% if main.order_type == "takeaway" %}Collect it at the counter.{% else %}Your waiter is bringing it over.{% endif %}{% elif st == "out_for_delivery" %}Share the code below with the rider.{% elif st == "completed" or st == "served" %}Thank you for ordering with {{ r.name }}.{% else %}We'll keep this page updated automatically.{% endif %}</p>
+    {% if not closed %}
+    <div class="tk-progress"><span style="width:{% if st == 'awaiting' %}12{% elif st == 'accepted' %}35{% elif st == 'preparing' %}60{% elif st == 'ready' or st == 'out_for_delivery' %}85{% else %}100{% endif %}%"></span></div>
+    {% endif %}
     <div class="tk-meta">
       <span>{{ main.get_order_type_display }}</span>
       <span>{{ main.created_at|date:"h:i A" }}</span>
       <span>{{ main.get_payment_status_display }}</span>
     </div>
   </section>
+  {% endwith %}
+
+  {% if order.table and not closed and main.status != "completed" %}
+  <div class="tk-help">
+    <div><b>Need anything?</b><span>Water, the bill, cutlery or a question about your order.</span></div>
+    <button type="button" class="tk-help-btn" data-sheet="helpSheet"><i data-lucide="hand-helping" class="icon-sm"></i>How can we help?</button>
+  </div>
+  {% elif r.phone and not closed and main.status != "completed" %}
+  <div class="tk-help">
+    <div><b>Questions about your order?</b><span>We're happy to help.</span></div>
+    <a class="tk-help-btn" href="tel:{{ r.phone }}"><i data-lucide="phone" class="icon-sm"></i>Call us</a>
+  </div>
+  {% endif %}
+
+  {% if team|length > 1 %}
+  <div class="tk-card">
+    <h3><i data-lucide="users-round" class="icon-sm" style="vertical-align:-2px"></i> Ordering together</h3>
+    <div class="gx-team">{% for n in team %}<span><i>{{ n|first|upper }}</i>{{ n }}</span>{% endfor %}</div>
+    <p class="muted small mt-2 mb-0">Everyone's dishes are on one order and one bill.</p>
+  </div>
+  {% endif %}
 
   {% if not closed %}
   <div class="tk-card">
@@ -33,8 +64,8 @@
     <div class="track-steps">
       {% for s in steps %}
       <div class="track-step{% if s.done %} done{% endif %}{% if s.current %} current{% endif %}">
-        <span class="ts-dot">{% if s.done %}<i data-lucide="check" class="icon-sm"></i>{% else %}{{ forloop.counter }}{% endif %}</span>
-        <div><b>{{ s.label }}</b>{% if s.current %}<span class="muted small">In progress…</span>{% endif %}</div>
+        <span class="ts-dot">{% if s.done %}<i data-lucide="check" class="icon-sm"></i>{% else %}<span class="ts-em">{% cycle "📝" "👍" "🍳" "🛎️" "😋" %}</span>{% endif %}</span>
+        <div><b>{{ s.label }}</b>{% if s.current %}<span class="ts-live"><span class="gx-pulse"></span>In progress</span>{% endif %}</div>
       </div>
       {% endfor %}
     </div>
@@ -53,7 +84,7 @@
   <div class="tk-card">
     <div class="row mb-2"><h3 class="mb-0">Order summary</h3><span class="right">{% badge main.payment_status main.get_payment_status_display %}</span></div>
     {% for it in items %}
-    <div class="row small" style="padding:7px 0;border-bottom:1px dashed var(--line)">{{ it.food_type|food_dot }}<span><b>{{ it.qty }} ×</b> {{ it.name }}{% if it.note %}<br><span class="muted tiny">“{{ it.note }}”</span>{% endif %}</span><span class="right num">{{ it.line_total|inr }}</span></div>
+    <div class="row small" style="padding:7px 0;border-bottom:1px dashed var(--line)">{{ it.food_type|food_dot }}<span><b>{{ it.qty }} ×</b> {{ it.name }}{% if team|length > 1 and it.diner %} <span class="gx-diner">{{ it.diner }}</span>{% endif %}{% if it.note %}<br><span class="muted tiny">“{{ it.note }}”</span>{% endif %}</span><span class="right num">{{ it.line_total|inr }}</span></div>
     {% endfor %}
     <div class="gx-bill" style="margin-top:12px">
       <div class="r"><span>Item total</span><span>{{ main.subtotal|inr:2 }}</span></div>
@@ -72,5 +103,53 @@
   </div>
   <p class="center muted tiny mt-3">This page refreshes by itself. Powered by {{ site_name }}.</p>
 </main>
+
+{% if order.table %}
+<div class="gx-overlay" id="overlay"></div>
+<section class="gx-sheet" id="helpSheet" aria-hidden="true">
+  <div class="gx-grip"></div>
+  <div class="gx-sheet-head"><h3>How can we help?</h3><button class="gx-icon" type="button" data-close-sheet style="margin-left:auto" aria-label="Close"><i data-lucide="x" class="icon-sm"></i></button></div>
+  <div class="gx-sheet-body">
+    <div class="gx-reasons" id="reasons" data-url="{% url 'storefront:call_waiter' order.table.qr_token %}">
+      <button class="gx-reason" type="button" data-reason="Call waiter"><span class="o-ico"><i data-lucide="hand"></i></span>Call waiter</button>
+      <button class="gx-reason" type="button" data-reason="Need water"><span class="o-ico"><i data-lucide="glass-water"></i></span>Water please</button>
+      <button class="gx-reason" type="button" data-reason="Ask for the bill"><span class="o-ico"><i data-lucide="receipt"></i></span>Ask for the bill</button>
+      <button class="gx-reason" type="button" data-reason="Need cutlery / tissues"><span class="o-ico"><i data-lucide="utensils"></i></span>Cutlery & tissues</button>
+      <button class="gx-reason" type="button" data-reason="Question about order #{{ main.number }}"><span class="o-ico"><i data-lucide="message-circle-question"></i></span>About my order</button>
+      <button class="gx-reason" type="button" data-reason="Order #{{ main.number }} is taking long"><span class="o-ico"><i data-lucide="timer"></i></span>It's taking long</button>
+    </div>
+    {% csrf_token %}
+    <p class="muted small mt-2 center">Our staff get a notification right away.{% if r.phone %} Or call <a href="tel:{{ r.phone }}">{{ r.phone }}</a>.{% endif %}</p>
+  </div>
+</section>
+<div class="gx-toast" id="toast"><i data-lucide="check-circle-2" class="icon-sm"></i><span></span></div>
+{% endif %}
 {% endblock %}
-{% block scripts %}{% if not closed and main.status != "completed" %}<script>setTimeout(function () { if (!document.hidden) location.reload(); }, 15000);</script>{% endif %}{% endblock %}
+{% block scripts %}
+<script>
+(function () {
+  var live = {% if not closed and main.status != "completed" %}true{% else %}false{% endif %};
+  var overlay = document.getElementById("overlay"), openSheet = null, toastT;
+  function show(id) { hide(); openSheet = document.getElementById(id); if (!openSheet) return; openSheet.classList.add("show"); if (overlay) overlay.classList.add("show"); document.body.style.overflow = "hidden"; if (window.lucide) lucide.createIcons(); }
+  function hide() { if (openSheet) openSheet.classList.remove("show"); if (overlay) overlay.classList.remove("show"); document.body.style.overflow = ""; openSheet = null; }
+  function toast(msg) { var t = document.getElementById("toast"); if (!t) return; t.querySelector("span").textContent = msg; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(function () { t.classList.remove("show"); }, 2200); }
+  if (overlay) overlay.addEventListener("click", hide);
+  document.addEventListener("keydown", function (e) { if (e.key === "Escape") hide(); });
+  document.addEventListener("click", function (e) {
+    var s = e.target.closest("[data-sheet]"); if (s) { show(s.getAttribute("data-sheet")); return; }
+    if (e.target.closest("[data-close-sheet]")) hide();
+  });
+  var reasons = document.getElementById("reasons");
+  if (reasons) reasons.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-reason]"); if (!b) return;
+    var fd = new FormData(); fd.append("reason", b.getAttribute("data-reason"));
+    var tok = document.querySelector("#helpSheet input[name=csrfmiddlewaretoken]"); if (tok) fd.append("csrfmiddlewaretoken", tok.value);
+    fetch(reasons.getAttribute("data-url"), { method: "POST", body: fd, headers: { "x-requested-with": "fetch" }, credentials: "same-origin" })
+      .then(function () { hide(); toast("Done — someone is on the way 🙌"); })
+      .catch(function () { toast("Couldn't reach the staff. Please wave to a waiter."); });
+  });
+  // Refresh for status updates, but never while the guest is using the help sheet.
+  if (live) setInterval(function () { if (!document.hidden && !openSheet) location.reload(); }, 15000);
+})();
+</script>
+{% endblock %}

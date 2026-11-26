@@ -135,9 +135,22 @@
       </div>
       {% else %}
       <div class="gx-block">
-        <span class="label">Your details <span class="muted" style="font-weight:500">(optional)</span></span>
+        <span class="label">Your details <span class="muted" style="font-weight:500">{% if other_parties %}(your name helps your table find you){% else %}(optional){% endif %}</span></span>
         <div class="gx-stack">
-          <input type="text" name="name" placeholder="Name" autocomplete="name">
+          <input type="text" name="name" placeholder="Your first name" autocomplete="given-name" {% if other_parties %}required{% endif %}>
+          {% if other_parties %}
+          <div class="gx-join" id="joinBlock">
+            <div class="gx-join-q"><i data-lucide="users-round" class="icon-sm"></i><span><b>Someone at {{ table.name }} has already ordered.</b> Are you eating together?</span></div>
+            {% if own_party %}
+            <label class="gx-opt on"><input type="radio" name="join" value="{{ own_party.order.pk }}" checked><span class="o-ico"><i data-lucide="user-round-check" class="icon-sm"></i></span><span>Add to my order<small>{{ own_party.members|join:", "|default:own_party.label }}</small></span></label>
+            {% endif %}
+            {% for p in other_parties %}
+            <label class="gx-opt"><input type="radio" name="join" value="{{ p.order.pk }}"><span class="o-ico"><i data-lucide="users-round" class="icon-sm"></i></span><span>Join {{ p.label }}'s order<small>{% if p.members %}With {{ p.members|join:", " }} · {% endif %}one bill for the group</small></span></label>
+            {% endfor %}
+            <label class="gx-opt"><input type="radio" name="join" value="separate"><span class="o-ico"><i data-lucide="user-round" class="icon-sm"></i></span><span>Keep my order separate<small>Your own order and your own bill</small></span></label>
+            <div class="small text-red hide" id="joinMsg">Please choose one of the options above.</div>
+          </div>
+          {% endif %}
           <input type="tel" name="phone" placeholder="Mobile — for order updates & rewards" autocomplete="tel" inputmode="tel">
         </div>
       </div>
@@ -417,6 +430,13 @@
     });
     form.addEventListener("submit", function (e) {
       if (!count()) { e.preventDefault(); return; }
+      var jb = document.getElementById("joinBlock");
+      if (jb && !jb.querySelector("input[name=join]:checked")) {
+        e.preventDefault();
+        document.getElementById("joinMsg").classList.remove("hide");
+        jb.scrollIntoView({ behavior: "smooth", block: "center" });
+        return;
+      }
       var btn = document.getElementById("placeBtn"); btn.disabled = true; btn.firstElementChild.textContent = "Placing order…";
       try { localStorage.removeItem(key); } catch (err) {}
     });

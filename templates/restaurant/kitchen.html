@@ -1,15 +1,15 @@
 {% extends "layouts/app.html" %}
 {% block page_title %}Kitchen display{% endblock %}
 {% block heading %}Kitchen display{% endblock %}
-{% block subheading %}Tap a ticket to move it forward · New → Preparing → Ready → Picked up{% endblock %}
+{% block subheading %}Tap a ticket to move it forward · Start cooking → Mark ready. Waiters pick up and serve.{% endblock %}
 {% block top_actions %}<button class="btn btn-outline btn-sm" id="soundBtn" type="button"><i data-lucide="volume-2" class="icon-sm"></i><span>Sound on</span></button>{% endblock %}
 {% block content %}
 <div class="row wrap between mb-3">
   <div class="tabs">
     <a class="tab{% if not status %} active{% endif %}" href="?station={{ station|urlencode }}">All</a>
     <a class="tab{% if status == 'new' %} active{% endif %}" href="?status=new&station={{ station|urlencode }}">New <span class="n">{{ counts.new }}</span></a>
-    <a class="tab{% if status == 'preparing' %} active{% endif %}" href="?status=preparing&station={{ station|urlencode }}">Preparing <span class="n" style="background:var(--violet)">{{ counts.preparing }}</span></a>
-    <a class="tab{% if status == 'ready' %} active{% endif %}" href="?status=ready&station={{ station|urlencode }}">Ready <span class="n" style="background:var(--green)">{{ counts.ready }}</span></a>
+    <a class="tab{% if status == 'preparing' %} active{% endif %}" href="?status=preparing&station={{ station|urlencode }}">Cooking <span class="n" style="background:var(--amber)">{{ counts.preparing }}</span></a>
+    <a class="tab{% if status == 'ready' %} active{% endif %}" href="?status=ready&station={{ station|urlencode }}">Waiting for pickup <span class="n" style="background:var(--green)">{{ counts.ready }}</span></a>
   </div>
   {% if stations %}
   <div class="chips">

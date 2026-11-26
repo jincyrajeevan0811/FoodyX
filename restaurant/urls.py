@@ -35,6 +35,8 @@ urlpatterns = [
 
     # Kitchen, delivery
     path("kitchen/", views.kitchen, name="kitchen"),
+    path("serve/", views.serve, name="serve"),
+    path("serve/<int:pk>/", views.serve_advance, name="serve_advance"),
     path("kitchen/<int:pk>/<int:kot_no>/", views.kitchen_advance, name="kitchen_advance"),
     path("delivery/", views.delivery, name="delivery"),
     path("delivery/<int:pk>/assign/", views.delivery_assign, name="delivery_assign"),

@@ -7,6 +7,7 @@ again from the setup page if tables are still missing:
 2. Take a database lock so only one Vercel instance creates tables at a time.
 3. Apply migrations. If an earlier, interrupted attempt left a half-built
    database that holds no FoodyX data yet, clear it and build it again.
+   Then add any columns/tables that newer versions of the code introduced.
 4. On a completely empty database, load the demo data (plans, super admin,
    demo restaurant) unless FOODYX_SEED_DEMO=0.
 
@@ -71,6 +72,44 @@ def _migrate(alias):
             call_command("migrate", database=alias, interactive=False, verbosity=0, fake_initial=True)
 
 
+def _sync_schema(alias):
+    """Add tables and columns that newer code needs to an existing database.
+
+    Migrations are generated fresh in /tmp on each cold start, so they always
+    look like a single "initial" migration that the database has already
+    applied. New fields added in later versions would never reach the
+    database that way. This step compares the models with the real tables and
+    adds anything missing. It only ever adds; it never drops or alters.
+    """
+    from django.apps import apps
+    from django.conf import settings
+    from django.db import connections
+
+    conn = connections[alias]
+    temp_apps = set(getattr(settings, "FX_TEMP_MIGRATIONS", []))
+    if not temp_apps:
+        return
+    tables = set(conn.introspection.table_names())
+    added = []
+    with conn.schema_editor() as editor:
+        for model in apps.get_models():
+            meta = model._meta
+            if meta.app_label not in temp_apps or not meta.managed or meta.proxy:
+                continue
+            if meta.db_table not in tables:
+                editor.create_model(model)
+                added.append(meta.db_table)
+                continue
+            with conn.cursor() as cur:
+                columns = {c.name for c in conn.introspection.get_table_description(cur, meta.db_table)}
+            for field in meta.local_fields:
+                if field.column and field.column not in columns:
+                    editor.add_field(model, field)
+                    added.append(f"{meta.db_table}.{field.column}")
+    if added:
+        logger.warning("Added to the database schema: %s", ", ".join(added))
+
+
 def prepare_database():
     """Returns True when the tables are in place."""
     global LAST_ERROR
@@ -102,6 +141,7 @@ def prepare_database():
                 cur.execute("SELECT pg_advisory_lock(%s)", [LOCK_ID])
         try:
             _migrate(alias)
+            _sync_schema(alias)
             LAST_ERROR = ""
             _seed_if_empty()
         finally:
