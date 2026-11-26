@@ -64,7 +64,7 @@
     <div class="track-steps">
       {% for s in steps %}
       <div class="track-step{% if s.done %} done{% endif %}{% if s.current %} current{% endif %}">
-        <span class="ts-dot">{% if s.done %}<i data-lucide="check" class="icon-sm"></i>{% else %}<span class="ts-em">{% cycle "📝" "👍" "🍳" "🛎️" "😋" %}</span>{% endif %}</span>
+        <span class="ts-dot">{% if s.done %}<i data-lucide="check" class="icon-sm"></i>{% else %}<span class="ts-em">{{ s.emoji }}</span>{% endif %}</span>
         <div><b>{{ s.label }}</b>{% if s.current %}<span class="ts-live"><span class="gx-pulse"></span>In progress</span>{% endif %}</div>
       </div>
       {% endfor %}
@@ -94,6 +94,34 @@
       {% if main.delivery_fee %}<div class="r"><span class="muted">Delivery fee</span><span>{{ main.delivery_fee|inr:2 }}</span></div>{% endif %}
       <div class="r total"><span>{% if main.payment_status == "paid" %}Paid{% else %}To pay{% endif %}</span><span>{{ main.total|inr:2 }}</span></div>
     </div>
+    {% if main.payment_status != "paid" and not closed and main.total > 0 %}
+    <div class="pay-choice">
+      <div class="pc-title"><i data-lucide="wallet" class="icon-sm"></i><b>How will you pay?</b>{% if main.pay_preference %}<span class="pc-saved"><i data-lucide="check" class="icon-sm"></i>Staff informed</span>{% endif %}</div>
+      <form method="post" action="{% url 'storefront:pay_choice' order.public_id %}" class="pc-opts">
+        {% csrf_token %}
+        <button name="method" value="upi" class="pc-opt{% if main.pay_preference == 'upi' %} on{% endif %}">
+          <span class="pc-ico upi"><i data-lucide="smartphone"></i></span>
+          <span><b>UPI</b><small>GPay, PhonePe, Paytm…</small></span>
+          <i data-lucide="circle-check" class="pc-tick"></i>
+        </button>
+        <button name="method" value="cash" class="pc-opt{% if main.pay_preference == 'cash' %} on{% endif %}">
+          <span class="pc-ico cash"><i data-lucide="banknote"></i></span>
+          <span><b>Cash</b><small>Pay in hand</small></span>
+          <i data-lucide="circle-check" class="pc-tick"></i>
+        </button>
+      </form>
+      {% if main.pay_preference == "upi" %}
+        {% if upi_link %}
+        <a class="pc-upi" href="{{ upi_link }}"><i data-lucide="smartphone" class="icon-sm"></i>Pay {{ main.balance|inr:2 }} with UPI app</a>
+        <p class="pc-note">UPI ID <b>{{ r.upi_id }}</b> · after paying, show the success screen to our staff.</p>
+        {% else %}
+        <p class="pc-note">Our staff will bring the UPI QR code{% if order.table %} to your table{% endif %} — or scan it at the counter.</p>
+        {% endif %}
+      {% elif main.pay_preference == "cash" %}
+        <p class="pc-note">Please keep {{ main.balance|inr:2 }} ready — our staff will collect it{% if order.table %} at your table{% else %} at the counter{% endif %}.</p>
+      {% endif %}
+    </div>
+    {% endif %}
     {% if can_pay_online %}<a class="gx-place mt-2" href="{% url 'storefront:pay' order.public_id %}" style="text-decoration:none"><span><i data-lucide="lock" class="icon-sm" style="vertical-align:-3px"></i> Pay online</span><span>{{ main.balance|inr }}</span></a>{% endif %}
   </div>
 

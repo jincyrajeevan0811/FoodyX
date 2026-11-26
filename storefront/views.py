@@ -8,6 +8,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.views.decorators.http import require_POST
 
 from core.razorpay import RazorpayError, create_order, to_paise, verify_payment_signature
+from core.utils import log_activity
 from restaurant.models import Coupon, Order, Restaurant, Table, WaiterCall
 from restaurant.services import (
     accept_order, get_or_create_customer, merge_pending_into, parse_cart, record_payments, table_parties,
@@ -280,11 +281,11 @@ def pay_verify(request, public_id):
 
 # ---------------------------------------------------------------- track
 STEPS = [
-    ("awaiting", "Order placed"),
-    ("accepted", "Accepted"),
-    ("preparing", "Being prepared"),
-    ("ready", "Ready"),
-    ("done", "Served / delivered"),
+    ("awaiting", "Order placed", "📝"),
+    ("accepted", "Accepted", "👍"),
+    ("preparing", "Being prepared", "🍳"),
+    ("ready", "Ready", "🛎️"),
+    ("done", "Served / delivered", "😋"),
 ]
 
 
@@ -293,12 +294,13 @@ def track(request, public_id):
     main = order.resolved()
     status = main.status
     if status in ("served", "completed") or main.delivery_status == "delivered":
-        idx = 4
+        idx = len(STEPS)  # every step done, nothing in progress
     elif status == "out_for_delivery":
         idx = 4
     else:
         idx = {"awaiting": 0, "accepted": 1, "preparing": 2, "ready": 3}.get(status, 0)
-    steps = [{"label": label, "done": i < idx, "current": i == idx} for i, (_, label) in enumerate(STEPS)]
+    steps = [{"label": label, "emoji": emoji, "done": i < idx, "current": i == idx}
+             for i, (_, label, emoji) in enumerate(STEPS)]
     if main.order_type == "delivery":
         steps[4]["label"] = "Out for delivery" if status == "out_for_delivery" else "Delivered"
     r = order.restaurant
@@ -310,4 +312,45 @@ def track(request, public_id):
         "can_pay_online": r.online_payments_ready and r.has_feature("online_payments") and main.payment_status != "paid"
                           and main.total > 0 and status not in ("cancelled", "rejected"),
         "debug": dj_settings.DEBUG,
+        "upi_link": _upi_link(r, main),
     })
+
+
+def _upi_link(r, order):
+    """upi://pay deep link that opens the guest's UPI app with the amount filled in."""
+    if not r.upi_id or order.payment_status == "paid" or order.balance <= 0:
+        return ""
+    from urllib.parse import urlencode
+
+    return "upi://pay?" + urlencode({
+        "pa": r.upi_id.strip(), "pn": (r.upi_name or r.name)[:50], "am": f"{order.balance:.2f}",
+        "cu": "INR", "tn": f"{r.name} order {order.number}"[:50],
+    })
+
+
+@require_POST
+def pay_choice(request, public_id):
+    """Guest says how they will pay (UPI or cash). Staff see it on the bill and get a nudge."""
+    order = get_object_or_404(Order.objects.select_related("restaurant", "table"), public_id=public_id)
+    main = order.resolved()
+    choice = request.POST.get("method", "")
+    if choice not in dict(Order.PAY_PREFERENCES) or main.payment_status == "paid" \
+            or main.status in ("cancelled", "rejected"):
+        return redirect("storefront:track", public_id=public_id)
+    changed = main.pay_preference != choice
+    main.pay_preference = choice
+    main.save(update_fields=["pay_preference", "updated_at"])
+    label = "UPI" if choice == "upi" else "cash"
+    if changed and main.table_id:
+        reason = f"Bill · paying by {label}"
+        call = WaiterCall.objects.filter(table=main.table, resolved=False).first()
+        if call is None:
+            WaiterCall.objects.create(restaurant=main.restaurant, table=main.table, reason=reason)
+        else:
+            call.reason = reason
+            call.save(update_fields=["reason"])
+    if changed:
+        log_activity(None, "Guest payment choice", f"#{main.number}: paying by {label}", restaurant=main.restaurant)
+    messages.success(request, "Thanks! " + ("Tap “Pay with UPI app” below, or scan at the counter." if choice == "upi"
+                                             else "Our staff will collect cash from you."))
+    return redirect("storefront:track", public_id=public_id)

@@ -70,6 +70,9 @@ class Restaurant(models.Model):
     # The restaurant's own Razorpay account for guest payments
     razorpay_key_id = models.CharField(max_length=60, blank=True)
     razorpay_key_secret = models.CharField(max_length=80, blank=True)
+    upi_id = models.CharField("UPI ID", max_length=60, blank=True,
+                              help_text="e.g. foodyx@okaxis — guests who choose UPI get a one-tap pay button")
+    upi_name = models.CharField("UPI payee name", max_length=60, blank=True)
 
     # Online store SEO
     seo_title = models.CharField(max_length=70, blank=True)
@@ -328,6 +331,9 @@ class Order(models.Model):
         "self", null=True, blank=True, on_delete=models.SET_NULL, related_name="join_requests"
     )
     separate_party = models.BooleanField(default=False)
+    # How the guest said they will pay (set from the tracking page).
+    PAY_PREFERENCES = [("upi", "UPI"), ("cash", "Cash")]
+    pay_preference = models.CharField(max_length=10, blank=True, choices=PAY_PREFERENCES)
     created_by = models.ForeignKey(
         settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="orders_taken"
     )

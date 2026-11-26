@@ -91,7 +91,9 @@ def _order_screen(request, *, table=None, order=None, order_type="dine_in", open
         "can_cancel": role in CAN_CANCEL_ITEMS,
         "can_discount": role in CAN_DISCOUNT,
         "split_allowed": r.has_feature("split_billing"),
-        "methods": [m for m in Payment.METHODS if m[0] != "razorpay"],
+        # The guest's chosen method (UPI / cash from the tracking page) comes first.
+        "methods": sorted([m for m in Payment.METHODS if m[0] != "razorpay"],
+                          key=lambda m: 0 if order and m[0] == order.pay_preference else 1),
         "coupons": Coupon.objects.filter(restaurant=r, is_active=True),
         "opened_as_owner": opened_as_owner,
         "dup": dup,

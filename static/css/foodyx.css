@@ -853,3 +853,6 @@ dialog.modal::backdrop { background: rgba(15, 23, 42, .5); backdrop-filter: blur
 .new-order-dd .no-ico { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; flex-shrink: 0; }
 .pick-hint ~ * .tile.free { animation: fx-pick 1.4s ease-in-out 3; box-shadow: 0 0 0 3px rgba(34, 197, 94, .35); }
 @keyframes fx-pick { 50% { transform: translateY(-3px); box-shadow: 0 0 0 6px rgba(34, 197, 94, .25); } }
+.pay-pref { display: flex; align-items: center; gap: 8px; margin: 0 18px 12px; padding: 9px 12px; border-radius: 10px; font-size: 13px; }
+.pay-pref.pref-upi { background: var(--violet-bg); color: #5b21b6; }
+.pay-pref.pref-cash { background: var(--green-bg, #dcfce7); color: #166534; }

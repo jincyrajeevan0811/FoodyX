@@ -255,3 +255,24 @@
 @media (prefers-reduced-motion: reduce) {
   .tk-anim *, .tk-progress span::after, .tk-help-btn, .track-step.current .ts-dot, .track-step.current .ts-em { animation: none !important; }
 }
+
+/* ---------- pay with UPI / cash (track page) */
+.pay-choice { margin-top: 14px; padding-top: 14px; border-top: 1px dashed var(--line); }
+.pc-title { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font-size: 14.5px; }
+.pc-title [data-lucide] { color: var(--brand-600); }
+.pc-saved { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600; color: var(--green, #059669); }
+.pc-opts { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.pc-opt { position: relative; display: flex; align-items: center; gap: 10px; padding: 12px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--surface); font: inherit; text-align: left; cursor: pointer; color: var(--ink); transition: border-color .15s, box-shadow .15s, transform .1s; }
+.pc-opt:active { transform: scale(.98); }
+.pc-opt b { display: block; font-size: 15px; }
+.pc-opt small { display: block; font-size: 11.5px; color: var(--muted); }
+.pc-ico { width: 38px; height: 38px; border-radius: 11px; display: grid; place-items: center; flex-shrink: 0; }
+.pc-ico [data-lucide] { width: 20px; height: 20px; }
+.pc-ico.upi { background: #ede9fe; color: #6d28d9; }
+.pc-ico.cash { background: #dcfce7; color: #15803d; }
+.pc-tick { position: absolute; top: 8px; right: 8px; width: 16px; height: 16px; color: var(--brand-600); opacity: 0; }
+.pc-opt.on { border-color: var(--brand-500); box-shadow: 0 0 0 3px var(--brand-100); background: var(--brand-50); }
+.pc-opt.on .pc-tick { opacity: 1; }
+.pc-upi { display: flex; align-items: center; justify-content: center; gap: 8px; margin-top: 12px; height: 48px; border-radius: 14px; background: linear-gradient(135deg, #7c3aed, #4f46e5); color: #fff; font-weight: 700; text-decoration: none; }
+.pc-upi:hover { color: #fff; filter: brightness(1.05); }
+.pc-note { margin: 10px 2px 0; font-size: 12.5px; color: var(--muted); }

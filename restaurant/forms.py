@@ -169,7 +169,8 @@ SETTINGS_SECTIONS = [
                                    "loyalty_enabled", "loyalty_points_per_100"]),
     ("ordering", "QR & online ordering", ["qr_ordering_enabled", "qr_auto_accept", "online_ordering_enabled",
                                            "accept_cash_on_delivery", "delivery_fee", "delivery_radius_km", "min_order_amount"]),
-    ("payments", "Online payments (your Razorpay)", ["accept_online_payment", "razorpay_key_id", "razorpay_key_secret"]),
+    ("payments", "Payments (UPI & Razorpay)", ["upi_id", "upi_name", "accept_online_payment", "razorpay_key_id",
+                                                "razorpay_key_secret"]),
 ]
 
 

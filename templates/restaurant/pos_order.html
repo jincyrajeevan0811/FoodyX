@@ -117,6 +117,9 @@
         <div class="tr grand"><span>{% if order and order.paid_amount %}Balance{% else %}Total{% endif %}</span><span class="num">{% if order %}{{ order.balance|inr:2 }}{% else %}<span id="grandNew">₹0</span>{% endif %}</span></div>
       </div>
 
+      {% if order and order.pay_preference and order.payment_status != "paid" %}
+      <div class="pay-pref pref-{{ order.pay_preference }}"><i data-lucide="{% if order.pay_preference == 'upi' %}smartphone{% else %}banknote{% endif %}" class="icon-sm"></i>Guest will pay by <b>{{ order.get_pay_preference_display }}</b></div>
+      {% endif %}
       <div style="padding:0 18px 12px">
         <button class="btn btn-primary btn-lg btn-block" id="sendBtn" disabled><i data-lucide="send" class="icon-sm"></i>Send KOT <span id="sendCount"></span></button>
       </div>
