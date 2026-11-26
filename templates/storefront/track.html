@@ -27,6 +27,9 @@
     </div>
     <h1>{% if closed %}We couldn't take this order{% elif st == "awaiting" %}Order sent to the restaurant{% elif st == "accepted" %}Order confirmed!{% elif st == "preparing" %}Your food is being prepared{% elif st == "ready" %}{% if main.order_type == "takeaway" %}Ready for pickup{% else %}Your food is ready — coming to you{% endif %}{% elif st == "out_for_delivery" %}On the way to you{% else %}Enjoy your meal!{% endif %}</h1>
     <p>{% if closed %}{% if r.phone %}Please call {{ r.phone }} for help.{% else %}Please ask our staff for help.{% endif %}{% elif st == "awaiting" %}Waiting for the restaurant to accept — usually under a minute.{% elif st == "accepted" %}The kitchen has your order and will start shortly.{% elif st == "preparing" %}Our chefs are cooking it fresh.{% elif st == "ready" %}{% if main.order_type == "takeaway" %}Collect it at the counter.{% else %}Your waiter is bringing it over.{% endif %}{% elif st == "out_for_delivery" %}Share the code below with the rider.{% elif st == "completed" or st == "served" %}Thank you for ordering with {{ r.name }}.{% else %}We'll keep this page updated automatically.{% endif %}</p>
+    {% if progress and progress.served or progress and progress.ready %}
+    <div class="tk-sub-prog">{% if progress.served %}{{ progress.served }} of {{ progress.total }} served{% endif %}{% if progress.served and progress.ready %} · {% endif %}{% if progress.ready %}{{ progress.ready }} ready{% endif %}</div>
+    {% endif %}
     {% if not closed %}
     <div class="tk-progress"><span style="width:{% if st == 'awaiting' %}12{% elif st == 'accepted' %}35{% elif st == 'preparing' %}60{% elif st == 'ready' or st == 'out_for_delivery' %}85{% else %}100{% endif %}%"></span></div>
     {% endif %}
@@ -84,7 +87,7 @@
   <div class="tk-card">
     <div class="row mb-2"><h3 class="mb-0">Order summary</h3><span class="right">{% badge main.payment_status main.get_payment_status_display %}</span></div>
     {% for it in items %}
-    <div class="row small" style="padding:7px 0;border-bottom:1px dashed var(--line)">{{ it.food_type|food_dot }}<span><b>{{ it.qty }} ×</b> {{ it.name }}{% if team|length > 1 and it.diner %} <span class="gx-diner">{{ it.diner }}</span>{% endif %}{% if it.note %}<br><span class="muted tiny">“{{ it.note }}”</span>{% endif %}</span><span class="right num">{{ it.line_total|inr }}</span></div>
+    <div class="row small" style="padding:7px 0;border-bottom:1px dashed var(--line)">{{ it.food_type|food_dot }}<span><b>{{ it.qty }} ×</b> {{ it.name }}{% if not closed and main.status != "completed" and main.status != "awaiting" and it.kot_status != "pending" %}<span class="it-st {{ it.kot_status }}">{% if it.kot_status == "new" %}In queue{% elif it.kot_status == "preparing" %}Cooking{% elif it.kot_status == "ready" %}Ready{% elif it.kot_status == "picked" %}On the way{% elif it.kot_status == "served" %}Served{% endif %}</span>{% endif %}{% if team|length > 1 and it.diner %} <span class="gx-diner">{{ it.diner }}</span>{% endif %}{% if it.note %}<br><span class="muted tiny">“{{ it.note }}”</span>{% endif %}</span><span class="right num">{{ it.line_total|inr }}</span></div>
     {% endfor %}
     <div class="gx-bill" style="margin-top:12px">
       <div class="r"><span>Item total</span><span>{{ main.subtotal|inr:2 }}</span></div>
@@ -176,8 +179,25 @@
       .then(function () { hide(); toast("Done — someone is on the way 🙌"); })
       .catch(function () { toast("Couldn't reach the staff. Please wave to a waiter."); });
   });
-  // Refresh for status updates, but never while the guest is using the help sheet.
-  if (live) setInterval(function () { if (!document.hidden && !openSheet) location.reload(); }, 15000);
+  // Check for updates every few seconds and reload only when something changed
+  // (and never while the guest is using the help sheet).
+  var sig = "{{ sig|escapejs }}", pending = false;
+  function check() {
+    if (document.hidden) return;
+    fetch("{% url 'storefront:track_status' order.public_id %}", { cache: "no-store", credentials: "same-origin" })
+      .then(function (r) { return r.ok ? r.json() : null; })
+      .then(function (d) {
+        if (!d || d.sig === sig) return;
+        if (openSheet) { pending = true; return; }
+        location.replace(location.pathname + "?t=" + Date.now());
+      })
+      .catch(function () {});
+  }
+  if (live) {
+    setInterval(function () { if (pending && !openSheet) { location.replace(location.pathname + "?t=" + Date.now()); } else { check(); } }, 5000);
+    document.addEventListener("visibilitychange", function () { if (!document.hidden) check(); });
+    window.addEventListener("pageshow", function (e) { if (e.persisted) check(); });
+  }
 })();
 </script>
 {% endblock %}

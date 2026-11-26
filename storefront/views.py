@@ -5,6 +5,7 @@ from django.conf import settings as dj_settings
 from django.contrib import messages
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.views.decorators.cache import never_cache
 from django.views.decorators.http import require_POST
 
 from core.razorpay import RazorpayError, create_order, to_paise, verify_payment_signature
@@ -95,8 +96,11 @@ def table_order(request, token):
     if not cart:
         messages.error(request, "Your cart is empty.")
         return redirect("storefront:table_menu", token=token)
-    name = request.POST.get("name", "").strip()[:120]
+    name = request.POST.get("name", "").strip()[:60]
     phone = request.POST.get("phone", "").strip()[:15]
+    if len(name) < 2:
+        messages.error(request, "Please enter your name before placing the order.")
+        return redirect("storefront:table_menu", token=token)
 
     # Join an existing party at this table, or keep a separate one.
     own, others = _parties_for_guest(request, table)
@@ -289,6 +293,23 @@ STEPS = [
 ]
 
 
+def _status_signature(main):
+    """Changes whenever anything the guest sees on the tracking page changes."""
+    parts = [main.status, main.payment_status, main.pay_preference or "", str(main.total)]
+    parts += [f"{i}:{s}" for i, s in main.items.order_by("id").values_list("id", "kot_status")]
+    if main.order_type == "delivery":
+        parts.append(main.delivery_status or "")
+    return "|".join(parts)
+
+
+@never_cache
+def track_status(request, public_id):
+    order = get_object_or_404(Order, public_id=public_id)
+    main = order.resolved()
+    return JsonResponse({"sig": _status_signature(main), "status": main.status})
+
+
+@never_cache
 def track(request, public_id):
     order = get_object_or_404(Order.objects.select_related("restaurant", "table", "rider"), public_id=public_id)
     main = order.resolved()
@@ -313,7 +334,19 @@ def track(request, public_id):
                           and main.total > 0 and status not in ("cancelled", "rejected"),
         "debug": dj_settings.DEBUG,
         "upi_link": _upi_link(r, main),
+        "sig": _status_signature(main),
+        "progress": _progress(main),
     })
+
+
+def _progress(order):
+    items = [i for i in order.items.all() if i.kot_status not in ("cancelled", "pending")]
+    total = sum(i.qty for i in items)
+    if not total or order.status in ("awaiting", "completed", "cancelled", "rejected"):
+        return None
+    served = sum(i.qty for i in items if i.kot_status == "served")
+    ready = sum(i.qty for i in items if i.kot_status in ("ready", "picked"))
+    return {"total": total, "served": served, "ready": ready}
 
 
 def _upi_link(r, order):

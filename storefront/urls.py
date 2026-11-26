@@ -14,6 +14,7 @@ urlpatterns = [
     path("s/<slug:slug>/checkout/", views.store_checkout, name="store_checkout"),
     path("o/<uuid:public_id>/", views.track, name="track"),
     path("o/<uuid:public_id>/pay/", views.pay, name="pay"),
+    path("o/<uuid:public_id>/status/", views.track_status, name="track_status"),
     path("o/<uuid:public_id>/pay/choice/", views.pay_choice, name="pay_choice"),
     path("o/<uuid:public_id>/pay/verify/", views.pay_verify, name="pay_verify"),
     path("webhooks/razorpay/", razorpay_webhook, name="razorpay_webhook"),

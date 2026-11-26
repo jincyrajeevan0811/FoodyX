@@ -97,7 +97,10 @@ def sync_order_status_from_items(order):
         new = "served"
     elif statuses <= {"ready", "picked", "served"}:
         new = "ready"
-    elif statuses & {"preparing", "ready", "picked"}:
+    elif statuses & {"preparing", "ready", "picked", "served"}:
+        # Some dishes are on their way or done while others are still cooking
+        # (e.g. a second round was ordered): the order is in progress. Never
+        # fall back to "accepted" once the kitchen has started.
         new = "preparing"
     else:
         new = "accepted"
@@ -349,6 +352,7 @@ def accept_order(order, user=None):
         if user is not None and target.created_by_id is None:
             target.created_by = user
         target.recalc()
+        sync_order_status_from_items(target)
     else:
         order.status = "accepted"
         fields = ["status", "updated_at"]

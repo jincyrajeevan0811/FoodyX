@@ -135,9 +135,12 @@
       </div>
       {% else %}
       <div class="gx-block">
-        <span class="label">Your details <span class="muted" style="font-weight:500">{% if other_parties %}(your name helps your table find you){% else %}(optional){% endif %}</span></span>
+        <span class="label">Your details</span>
         <div class="gx-stack">
-          <input type="text" name="name" placeholder="Your first name" autocomplete="given-name" {% if other_parties %}required{% endif %}>
+          <div class="gx-field">
+            <input type="text" name="name" id="guestName" placeholder="Your name *" autocomplete="given-name" required minlength="2" maxlength="60" aria-required="true">
+            <div class="gx-err hide" id="nameMsg"><i data-lucide="circle-alert" class="icon-sm"></i>Please enter your name so we know whose order it is.</div>
+          </div>
           {% if other_parties %}
           <div class="gx-join" id="joinBlock">
             <div class="gx-join-q"><i data-lucide="users-round" class="icon-sm"></i><span><b>Someone at {{ table.name }} has already ordered.</b> Are you eating together?</span></div>
@@ -410,6 +413,13 @@
 
   // option cards (order type / payment)
   var form = document.getElementById("checkoutForm");
+  var gName = document.getElementById("guestName");
+  if (gName) {
+    try { if (!gName.value) gName.value = localStorage.getItem("fx-guest-name") || ""; } catch (err) {}
+    gName.addEventListener("input", function () {
+      if (gName.value.trim().length >= 2) { document.getElementById("nameMsg").classList.add("hide"); gName.classList.remove("invalid"); }
+    });
+  }
   if (form) {
     form.addEventListener("change", function (e) {
       if (e.target.type !== "radio") return;
@@ -430,6 +440,18 @@
     });
     form.addEventListener("submit", function (e) {
       if (!count()) { e.preventDefault(); return; }
+      var gn = document.getElementById("guestName");
+      if (gn) {
+        gn.value = gn.value.trim();
+        if (gn.value.length < 2) {
+          e.preventDefault();
+          document.getElementById("nameMsg").classList.remove("hide");
+          gn.classList.add("invalid"); gn.focus();
+          gn.scrollIntoView({ behavior: "smooth", block: "center" });
+          return;
+        }
+        try { localStorage.setItem("fx-guest-name", gn.value); } catch (err) {}
+      }
       var jb = document.getElementById("joinBlock");
       if (jb && !jb.querySelector("input[name=join]:checked")) {
         e.preventDefault();
