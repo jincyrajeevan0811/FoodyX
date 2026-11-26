@@ -39,7 +39,7 @@
     var f = e.target; if (!f.matches("[data-kot-form]")) return;
     e.preventDefault();
     var card = f.closest(".kot"); if (card) card.style.opacity = .5;
-    fetch(f.action, { method: "POST", body: new FormData(f), headers: { "x-requested-with": "fetch" }, credentials: "same-origin" })
+    fetch(f.getAttribute("action"), { method: "POST", body: new FormData(f), headers: { "x-requested-with": "fetch" }, credentials: "same-origin" })
       .then(function () { return fetch("{% url 'restaurant:kitchen' %}?partial=1&status={{ status }}&station={{ station|urlencode }}", { credentials: "same-origin" }); })
       .then(function (r) { return r.text(); })
       .then(function (html) { document.getElementById("kdsGrid").innerHTML = html; FX.icons(); last = newCount(); })

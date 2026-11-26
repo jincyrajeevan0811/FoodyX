@@ -89,7 +89,7 @@ def serve(request):
 @require_POST
 def serve_advance(request, pk):
     order = get_order(request, pk)
-    action = request.POST.get("action", "advance")
+    action = request.POST.get("do") or request.POST.get("action") or "advance"
     now = timezone.now()
     items = order.items.filter(kot_status__in=list(SERVE_FLOW))
     if action == "served":

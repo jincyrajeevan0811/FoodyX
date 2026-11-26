@@ -29,16 +29,28 @@
   function readyCount() { var g = document.querySelector("[data-ready-count]"); return g ? Number(g.getAttribute("data-ready-count")) : 0; }
   var last = readyCount();
   FX.poll(url, "#serveGrid", 8000, function () { var n = readyCount(); if (n > last && sound) FX.beep(); last = n; });
+  var busy = false;
   document.getElementById("serveGrid").addEventListener("submit", function (e) {
     var f = e.target; if (!f.matches("[data-serve-form]")) return;
     e.preventDefault();
-    var fd = new FormData(f); if (e.submitter && e.submitter.name) fd.append(e.submitter.name, e.submitter.value);
+    if (busy) return;
+    var btn = e.submitter || f.querySelector("button[name=do]");
+    var fd = new FormData(f);
+    if (btn && btn.name) fd.set(btn.name, btn.value);
     var card = f.closest(".serve-card"); if (card) card.classList.add("leaving");
-    fetch(f.action, { method: "POST", body: fd, headers: { "x-requested-with": "fetch" }, credentials: "same-origin" })
-      .then(function () { return fetch(url, { credentials: "same-origin" }); })
-      .then(function (r) { return r.text(); })
-      .then(function (html) { document.getElementById("serveGrid").innerHTML = html; FX.icons(); last = readyCount(); })
-      .catch(function () { f.submit(); });
+    f.querySelectorAll("button").forEach(function (b) { b.disabled = true; });
+    busy = true;
+    // getAttribute: a control named "action" would shadow form.action
+    fetch(f.getAttribute("action"), { method: "POST", body: fd, headers: { "x-requested-with": "fetch" }, credentials: "same-origin" })
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return fetch(url, { credentials: "same-origin", cache: "no-store" }); })
+      .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); })
+      .then(function (html) { document.getElementById("serveGrid").innerHTML = html; FX.icons(); last = readyCount(); busy = false; })
+      .catch(function () {
+        // Fall back to a normal form post so the server's message is shown.
+        busy = false;
+        var h = document.createElement("input"); h.type = "hidden"; h.name = "do"; h.value = btn ? btn.value : "advance";
+        f.appendChild(h); f.submit();
+      });
   });
 })();
 </script>

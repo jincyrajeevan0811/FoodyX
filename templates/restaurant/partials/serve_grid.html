@@ -31,10 +31,10 @@
         <form method="post" action="{% url 'restaurant:serve_advance' c.order.pk %}" data-serve-form class="right row" style="gap:6px">
           {% csrf_token %}
           {% if c.stage == "ready" %}
-          <button class="btn btn-sm btn-ghost" name="action" value="served" title="Skip pickup and mark everything served">Served</button>
-          <button class="btn btn-sm kot-btn" name="action" value="advance"><i data-lucide="hand-platter" class="icon-sm"></i>Picked up</button>
+          <button class="btn btn-sm btn-ghost" name="do" value="served" title="Skip pickup and mark everything served">Served</button>
+          <button class="btn btn-sm kot-btn" name="do" value="advance"><i data-lucide="hand-platter" class="icon-sm"></i>Picked up</button>
           {% else %}
-          <button class="btn btn-sm kot-btn" name="action" value="served"><i data-lucide="circle-check-big" class="icon-sm"></i>Served</button>
+          <button class="btn btn-sm kot-btn" name="do" value="served"><i data-lucide="circle-check-big" class="icon-sm"></i>Served</button>
           {% endif %}
         </form>
       </div>
