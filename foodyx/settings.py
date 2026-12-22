@@ -108,7 +108,7 @@ DATABASE_URL = _find_database_url() if ON_VERCEL or os.environ.get("FOODYX_USE_D
 if DATABASE_URL:
     import dj_database_url
 
-    DATABASES = {"default": dj_database_url.parse(DATABASE_URL, conn_max_age=0, conn_health_checks=True)}
+    DATABASES = {"default": dj_database_url.parse(DATABASE_URL, conn_max_age=int(os.environ.get("FOODYX_CONN_MAX_AGE", "60")), conn_health_checks=True)}
     # Neon's pooled address runs PgBouncer in transaction mode.
     DATABASES["default"]["DISABLE_SERVER_SIDE_CURSORS"] = True
     # The direct (unpooled) address, when available, is used only to create
@@ -189,3 +189,4 @@ LOGGING = {
     },
     "root": {"handlers": ["console"], "level": "WARNING"},
 }
+PASSWORD_RESET_TIMEOUT = 60 * 60 * 24 * 3

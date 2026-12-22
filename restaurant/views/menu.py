@@ -115,8 +115,10 @@ def items_import(request):
         elif food not in ("veg", "egg"):
             food = "veg"
         try:
-            price_val = Decimal(price.replace("₹", ""))
-        except InvalidOperation:
+            price_val = Decimal(price.replace("₹", "").replace(",", "").strip())
+            if price_val < 0:
+                raise ValueError("negative price")
+        except (InvalidOperation, ValueError):
             skipped.append(n)
             continue
         cat = cats.get(cat_name.lower())

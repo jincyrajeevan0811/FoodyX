@@ -7,7 +7,7 @@
 <div class="row wrap between mb-3">
   <div class="tabs">
     <a class="tab{% if show == 'mine' %} active{% endif %}" href="?show=mine">My tables</a>
-    <a class="tab{% if show == 'all' %} active{% endif %}" href="?show=all">All waiters <span class="n" style="background:var(--green)">{{ total }}</span></a>
+    <a class="tab{% if show == 'all' %} active{% endif %}" href="?show=all">All waiters <span class="n" style="background:var(--green)" data-count-key="total">{{ total }}</span></a>
   </div>
   <div class="serve-legend small muted">
     <span><i class="sw ready"></i>Ready at the pass</span>
@@ -44,7 +44,7 @@
     fetch(f.getAttribute("action"), { method: "POST", body: fd, headers: { "x-requested-with": "fetch" }, credentials: "same-origin" })
       .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return fetch(url, { credentials: "same-origin", cache: "no-store" }); })
       .then(function (r) { if (!r.ok) throw new Error("HTTP " + r.status); return r.text(); })
-      .then(function (html) { document.getElementById("serveGrid").innerHTML = html; FX.icons(); last = readyCount(); busy = false; })
+      .then(function (html) { var g = document.getElementById("serveGrid"); g.innerHTML = html; FX.icons(); FX.applyCounts(g); last = readyCount(); busy = false; })
       .catch(function () {
         // Fall back to a normal form post so the server's message is shown.
         busy = false;

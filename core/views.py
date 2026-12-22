@@ -3,6 +3,7 @@ from django.contrib.auth import login, logout, update_session_auth_hash
 from django.contrib.auth.forms import PasswordChangeForm
 from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
@@ -11,6 +12,7 @@ from saas.models import Plan, PlatformSettings
 from saas.services import onboard_restaurant
 
 from .forms import LoginForm, ProfileForm, SignupForm
+from .models import User
 from .modules import SINGLE_DEVICE_ROLES
 from .permissions import home_url_for
 from .utils import log_activity, send_platform_email
@@ -72,6 +74,8 @@ def login_view(request):
     if request.method == "POST" and form.is_valid():
         user = form.user
         login(request, user)
+        # "Remember me": stay signed in for 30 days; otherwise until the browser closes.
+        request.session.set_expiry(60 * 60 * 24 * 30 if form.cleaned_data.get("remember") else 0)
         if user.role in SINGLE_DEVICE_ROLES:
             user.current_session_key = request.session.session_key or ""
             user.save(update_fields=["current_session_key"])
@@ -80,7 +84,64 @@ def login_view(request):
         if nxt and url_has_allowed_host_and_scheme(nxt, allowed_hosts={request.get_host()}):
             return redirect(nxt)
         return redirect("core:home_redirect")
+    if request.method != "POST":
+        form.initial["remember"] = True
     return render(request, "public/login.html", {"form": form, "next": request.GET.get("next", "")})
+
+
+def _find_account(identifier):
+    from django.db.models import Q
+
+    ident = (identifier or "").strip()
+    if not ident:
+        return None
+    digits = "".join(c for c in ident if c.isdigit())
+    q = Q(username__iexact=ident) | Q(email__iexact=ident)
+    if len(digits) >= 10:
+        q |= Q(phone__endswith=digits[-10:])
+    return User.objects.filter(q, is_active=True).first()
+
+
+def forgot_password(request):
+    """Email a reset link when the account has an email address; otherwise
+    tell the person who can reset it for them (the same answer either way,
+    so the page does not reveal which accounts exist)."""
+    from django.contrib.auth.tokens import default_token_generator
+    from django.utils.encoding import force_bytes
+    from django.utils.http import urlsafe_base64_encode
+
+    from .forms import ForgotPasswordForm
+    from .utils import public_base_url, send_platform_email
+
+    form = ForgotPasswordForm(request.POST or None)
+    sent = False
+    if request.method == "POST" and form.is_valid():
+        user = _find_account(form.cleaned_data["identifier"])
+        if user and user.email:
+            uid = urlsafe_base64_encode(force_bytes(user.pk))
+            token = default_token_generator.make_token(user)
+            link = public_base_url(request) + reverse("core:password_reset_confirm", args=[uid, token])
+            site = getattr(request, "site_name", None) or "FoodyX"
+            send_platform_email(
+                f"Reset your {site} password",
+                f"Hi {user.display_name},\n\nSomeone asked to reset the password for your {site} account.\n"
+                f"Open this link to choose a new password (it works once and expires in 3 days):\n\n{link}\n\n"
+                "If you didn't ask for this, you can ignore this email; your password stays the same.",
+                user.email,
+            )
+            if user.restaurant_id:
+                log_activity(None, "Password reset requested", user.display_name, restaurant=user.restaurant)
+        sent = True
+    return render(request, "public/forgot_password.html", {"form": form, "sent": sent})
+
+
+@login_required
+def no_access(request):
+    return render(request, "errors/blocked.html", {
+        "title": "No pages for your role yet",
+        "message": "Your login works, but your role has no pages switched on. Ask the owner to give your role access in Staff & Roles.",
+        "no_home": True,
+    }, status=403)
 
 
 @require_POST
@@ -148,3 +209,8 @@ def profile(request):
         return redirect("core:profile")
     layout = "layouts/platform.html" if (user.is_platform and not user.restaurant_id) else "layouts/app.html"
     return render(request, "account/profile.html", {"form": form, "pw_form": pw_form, "layout": layout})
+
+
+def password_reset_done(request):
+    messages.success(request, "Your password was changed. Sign in with the new password.")
+    return redirect("core:login")

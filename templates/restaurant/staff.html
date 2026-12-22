@@ -23,6 +23,7 @@
             {% if m.role != "owner" or request.user.role == "owner" %}<a class="btn btn-ghost btn-xs" href="{% url 'restaurant:staff_edit' m.pk %}">Edit</a>{% endif %}
             {% if m != request.user and m.role != "owner" %}
             <form method="post" action="{% url 'restaurant:staff_toggle' m.pk %}" class="inline">{% csrf_token %}<button class="btn btn-ghost btn-xs">{% if m.is_active %}Switch off{% else %}Switch on{% endif %}</button></form>
+            <form method="post" action="{% url 'restaurant:staff_delete' m.pk %}" class="inline" data-confirm="Delete {{ m.display_name }}'s login for good? Their past orders and bills are kept. To pause a login instead, use Switch off.">{% csrf_token %}<button class="btn btn-ghost btn-xs text-red">Delete</button></form>
             {% endif %}
           </td>
         </tr>

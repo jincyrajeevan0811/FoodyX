@@ -87,6 +87,8 @@ def _order_screen(request, *, table=None, order=None, order_type="dine_in", open
         "order_type": order.order_type if order else order_type,
         "items": items,
         "kots": kots,
+        "servable": sum(1 for i in items if i.kot_status in ("ready", "picked")) if order else 0,
+        "all_served": bool(order) and bool(items) and all(i.kot_status in ("served", "cancelled") for i in items),
         "menu": menu_payload(r),
         "can_cancel": role in CAN_CANCEL_ITEMS,
         "can_discount": role in CAN_DISCOUNT,

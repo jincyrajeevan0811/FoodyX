@@ -26,7 +26,7 @@
 
 <div class="grid g-4">
   <div class="card stat"><div class="label">Net sales <span class="ico"><i data-lucide="indian-rupee"></i></span></div><div class="value">{{ sales|inr }}</div><div class="hint">{{ count }} completed orders</div></div>
-  <div class="card stat lime"><div class="label">Avg. order <span class="ico"><i data-lucide="receipt"></i></span></div><div class="value">{{ avg|inr }}</div><div class="hint">{{ guests }} guests served</div></div>
+  <div class="card stat lime"><div class="label">Avg. order <span class="ico"><i data-lucide="receipt"></i></span></div><div class="value">{{ avg|inr }}</div><div class="hint">{{ guests }} guest{{ guests|pluralize }} served</div></div>
   <div class="card stat violet"><div class="label">Discounts <span class="ico"><i data-lucide="percent"></i></span></div><div class="value">{{ discounts|inr }}</div><div class="hint">{{ cancelled }} cancelled orders</div></div>
   <div class="card stat blue"><div class="label">Tax & charges <span class="ico"><i data-lucide="landmark"></i></span></div><div class="value">{{ tax|inr }}</div><div class="hint">service charge {{ service|inr }}</div></div>
 </div>
@@ -52,7 +52,7 @@
 
 <div class="grid g-main mt-3">
   <div class="card">
-    <div class="card-head"><h3>Daily item sales</h3><span class="right muted small">{{ items|length }} items · {{ total_qty }} sold</span></div>
+    <div class="card-head"><h3>Daily item sales</h3><span class="right muted small">{{ items|length }} item{{ items|length|pluralize }} · {{ total_qty }} sold</span></div>
     <div class="table-wrap"><table class="table">
       <thead><tr><th>Item</th><th class="text-right">Qty</th><th class="text-right">Orders</th><th class="text-right">Amount</th></tr></thead>
       <tbody>
@@ -78,7 +78,7 @@
     <div class="card">
       <div class="card-head"><h3>By staff</h3></div>
       <div class="card-body">
-        {% for s in by_staff %}<div class="row small" style="padding:5px 0"><span class="strong">{{ s.created_by__first_name|default:s.created_by__username }}</span><span class="muted">{{ s.n }} orders</span><b class="right num">{{ s.s|inr }}</b></div>{% empty %}<p class="muted small mb-0">No POS orders.</p>{% endfor %}
+        {% for s in by_staff %}<div class="row small" style="padding:5px 0"><span class="strong">{{ s.created_by__first_name|default:s.created_by__username }}</span><span class="muted">{{ s.n }} order{{ s.n|pluralize }}</span><b class="right num">{{ s.s|inr }}</b></div>{% empty %}<p class="muted small mb-0">No POS orders.</p>{% endfor %}
       </div>
     </div>
     {% if insights %}

@@ -1,4 +1,5 @@
 {
+  "regions": ["sin1"],
   "builds": [
     {
       "src": "foodyx/wsgi.py",
@@ -7,9 +8,16 @@
         "maxLambdaSize": "15mb",
         "includeFiles": ["templates/**", "static/**", "core/**", "saas/**", "restaurant/**", "storefront/**", "foodyx/**"]
       }
-    }
+    },
+    { "src": "static/**", "use": "@vercel/static" }
   ],
   "routes": [
+    {
+      "src": "/static/(.*)",
+      "headers": { "Cache-Control": "public, max-age=3600, stale-while-revalidate=86400" },
+      "continue": true
+    },
+    { "handle": "filesystem" },
     { "src": "/(.*)", "dest": "foodyx/wsgi.py" }
   ]
 }

@@ -2,7 +2,7 @@
 {% load foodyx_tags %}
 {% block page_title %}Menu{% endblock %}
 {% block heading %}Menu{% endblock %}
-{% block subheading %}{{ total }} items · {{ unavailable }} unavailable today{% endblock %}
+{% block subheading %}{{ total }} item{{ total|pluralize }} · {{ unavailable }} unavailable today{% endblock %}
 {% block top_actions %}
   <button class="btn btn-outline btn-sm" data-open="importModal"><i data-lucide="upload" class="icon-sm"></i>Import CSV</button>
   <a class="btn btn-soft btn-sm" href="{% url 'restaurant:category_add' %}"><i data-lucide="folder-plus" class="icon-sm"></i>Category</a>

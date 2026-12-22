@@ -1,3 +1,4 @@
+<div hidden data-counts='{"new": {{ counts.new|default:0 }}, "preparing": {{ counts.preparing|default:0 }}, "ready": {{ counts.ready|default:0 }}{% if has_serve %}, "nav:serve": {{ serve_count|default:0 }}{% endif %}}'></div>
 {% load foodyx_tags %}
 <div data-new-count="{{ counts.new }}"></div>
 {% if tickets %}

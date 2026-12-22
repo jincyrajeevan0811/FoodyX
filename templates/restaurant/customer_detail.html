@@ -6,6 +6,7 @@
 {% block top_actions %}
   <a class="btn btn-outline btn-sm" href="https://wa.me/{{ c.phone|cut:'+'|cut:' ' }}" target="_blank" rel="noopener"><i data-lucide="message-circle" class="icon-sm"></i>WhatsApp</a>
   <a class="btn btn-primary btn-sm" href="{% url 'restaurant:customer_edit' c.pk %}"><i data-lucide="pencil" class="icon-sm"></i>Edit</a>
+  <form method="post" action="{% url 'restaurant:customer_delete' c.pk %}" class="inline" data-confirm="Delete {{ c.name|default:c.phone }}? Their past bills are kept, but visits and points are removed.">{% csrf_token %}<button class="btn btn-outline btn-sm text-red"><i data-lucide="trash-2" class="icon-sm"></i>Delete</button></form>
 {% endblock %}
 {% block content %}
 <div class="grid g-4 mb-3">

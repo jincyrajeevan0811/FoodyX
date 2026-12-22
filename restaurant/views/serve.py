@@ -79,6 +79,7 @@ def serve(request):
             by_waiter.setdefault(c["waiter"], []).append(c)
         sections += [(f"w{w.pk}", w.display_name, cs) for w, cs in by_waiter.items()]
     ctx = {"sections": sections, "show": show, "total": len(cards), "others_count": len(others),
+           "my_count": len(mine) + len(unassigned),
            "ready_count": sum(1 for c in cards if c["stage"] == "ready")}
     if request.GET.get("partial"):
         return render(request, "restaurant/partials/serve_grid.html", ctx)

@@ -27,7 +27,7 @@
 </div>
 <div class="card">
   <div class="table-wrap"><table class="table">
-    <thead><tr><th>Customer</th><th>Tier</th><th>Visits</th><th class="text-right">Spent</th><th class="text-right">Points</th><th>Last visit</th></tr></thead>
+    <thead><tr><th>Customer</th><th>Tier</th><th>Visits</th><th class="text-right">Spent</th><th class="text-right">Points</th><th>Last visit</th><th><span class="sr-only">Actions</span></th></tr></thead>
     <tbody>
     {% for c in page %}
       <tr style="cursor:pointer" onclick="location.href='{% url 'restaurant:customer_detail' c.pk %}'">
@@ -37,9 +37,10 @@
         <td class="text-right num">{{ c.total_spent|inr }}</td>
         <td class="text-right num strong">{{ c.loyalty_points }}</td>
         <td class="muted small">{{ c.last_visit|date:"d M Y"|default:"—" }}</td>
+        <td class="text-right" onclick="event.stopPropagation()"><form method="post" action="{% url 'restaurant:customer_delete' c.pk %}" class="inline" data-confirm="Delete {{ c.name|default:c.phone }}? Their past bills are kept.">{% csrf_token %}<button class="icon-btn" style="width:32px;height:32px" aria-label="Delete {{ c.name|default:c.phone }}" title="Delete"><i data-lucide="trash-2" class="icon-sm"></i></button></form></td>
       </tr>
     {% empty %}
-      <tr><td colspan="6"><div class="empty"><div class="em-ico"><i data-lucide="heart-handshake"></i></div><b>No customers yet</b>Customers are saved automatically when you enter a phone number on an order.</div></td></tr>
+      <tr><td colspan="7"><div class="empty"><div class="em-ico"><i data-lucide="heart-handshake"></i></div><b>No customers yet</b>Customers are saved automatically when you enter a phone number on an order.</div></td></tr>
     {% endfor %}
     </tbody>
   </table></div>

@@ -4,7 +4,7 @@ from django.shortcuts import redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from core.permissions import restaurant_required
+from core.permissions import restaurant_required, user_modules
 from core.utils import log_activity
 
 from ..models import OrderItem
@@ -59,6 +59,11 @@ def kitchen(request):
         tickets = [t for t in tickets if t["status"] == status]
     stations = sorted({s for s in r.menu_items.exclude(station="").values_list("station", flat=True)})
     ctx = {"tickets": tickets, "counts": counts, "station": station, "status": status, "stations": stations}
+    if request.GET.get("partial") and "pos" in user_modules(request.user):
+        from .serve import serve_count
+
+        ctx["serve_count"] = serve_count(request.user)
+        ctx["has_serve"] = True
     if request.GET.get("partial"):
         return render(request, "restaurant/partials/kitchen_grid.html", ctx)
     return render(request, "restaurant/kitchen.html", ctx)

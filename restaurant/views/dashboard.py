@@ -3,9 +3,9 @@ from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from core.permissions import restaurant_required
+from core.permissions import restaurant_required, user_modules
 
-from ..models import Order, WaiterCall
+from ..models import Order, OrderItem, WaiterCall
 from ..services import day_stats, smart_insights, top_sellers
 from .common import back
 
@@ -20,13 +20,20 @@ def dashboard(request):
         Order.objects.filter(restaurant=r, status__in=Order.OPEN_STATUSES)
         .select_related("table").order_by("-created_at")[:8]
     )
-    insights = smart_insights(r) if r.has_feature("insights") else []
+    # Money figures only for roles that may see bills or reports (not captains,
+    # kitchen or riders).
+    mods = user_modules(request.user)
+    can_see_sales = bool({"reports", "bills"} & set(mods))
+    insights = smart_insights(r) if can_see_sales and r.has_feature("insights") else []
     return render(request, "restaurant/dashboard.html", {
         "greeting": greeting,
         "stats": day_stats(r, today),
+        "can_see_sales": can_see_sales,
         "live_orders": live,
-        "top_sellers": top_sellers(r, today, today),
+        "top_sellers": top_sellers(r, today, today) if can_see_sales else [],
         "insights": insights,
+        "ready_count": OrderItem.objects.filter(order__restaurant=r, kot_status="ready",
+                                                order__status__in=Order.OPEN_STATUSES).values("order").distinct().count(),
         "awaiting": Order.objects.filter(restaurant=r, status="awaiting").select_related("table")[:5],
     })
 

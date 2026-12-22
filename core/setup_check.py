@@ -134,6 +134,13 @@ class SetupCheckMiddleware:
                 if prepare_database():
                     return HttpResponseRedirect(request.get_full_path())
             return setup_page(exception)
+        # "Not found" and "no access" are normal answers, not crashes: let
+        # Django show the friendly 404/403 pages for them.
+        from django.core.exceptions import PermissionDenied, SuspiciousOperation
+        from django.http import Http404
+
+        if isinstance(exception, (Http404, PermissionDenied, SuspiciousOperation)):
+            return None
         if getattr(settings, "ON_VERCEL", False) and os.environ.get("FOODYX_HIDE_ERRORS") != "1":
             logger.exception("Error while serving %s", request.path)
             return error_page(exception)

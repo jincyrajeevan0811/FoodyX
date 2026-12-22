@@ -8,7 +8,7 @@
     <p class="muted mt-2">{{ message }}</p>
     <div class="row mt-3" style="justify-content:center">
       {% if request.user.is_authenticated %}
-      <a class="btn btn-outline" href="{% url 'core:home_redirect' %}">Go to my home</a>
+      {% if no_home %}<a class="btn btn-outline" href="{% url 'core:profile' %}">My profile</a>{% else %}<a class="btn btn-outline" href="{% url 'core:home_redirect' %}">Go to my home</a>{% endif %}
       <form method="post" action="{% url 'core:logout' %}" class="inline">{% csrf_token %}<button class="btn btn-primary">Sign out</button></form>
       {% else %}<a class="btn btn-primary" href="{% url 'core:login' %}">Sign in</a>{% endif %}
     </div>

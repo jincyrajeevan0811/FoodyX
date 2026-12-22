@@ -69,6 +69,19 @@ def customer_detail(request, pk):
     return render(request, "restaurant/customer_detail.html", {"c": customer, "orders": orders, "favourites": favourites})
 
 
+@restaurant_required("customers")
+@require_POST
+def customer_delete(request, pk):
+    """Remove a customer (e.g. a test or duplicate entry). Their past orders
+    and bills stay; only the link to this customer record is cleared."""
+    customer = get_object_or_404(Customer, pk=pk, restaurant=request.restaurant)
+    label = str(customer)
+    customer.delete()
+    log_activity(request, "Customer deleted", label)
+    messages.success(request, f"{label} was deleted. Their past bills are kept.")
+    return redirect("restaurant:customers")
+
+
 # ------------------------------------------------------------- inventory
 @restaurant_required("inventory")
 def inventory(request):

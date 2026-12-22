@@ -21,7 +21,7 @@
           {% for t in area.tables.all %}
           <a class="tile {{ t.status }}" href="{% url 'restaurant:table_edit' t.pk %}" style="min-height:86px">
             <span class="t-name">{{ t.name }}</span>
-            <span class="t-meta"><i data-lucide="users" class="icon-sm" style="vertical-align:-3px"></i> {{ t.seats }} seats · edit</span>
+            <span class="t-meta"><i data-lucide="users" class="icon-sm" style="vertical-align:-3px"></i> {{ t.seats }} seat{{ t.seats|pluralize }} · edit</span>
           </a>
           {% empty %}<p class="muted small">No tables in this area yet.</p>{% endfor %}
         </div>
@@ -32,7 +32,7 @@
     <div class="card">
       <div class="card-head"><h3>Without an area</h3></div>
       <div class="card-body"><div class="table-grid">
-        {% for t in loose %}<a class="tile {{ t.status }}" href="{% url 'restaurant:table_edit' t.pk %}" style="min-height:86px"><span class="t-name">{{ t.name }}</span><span class="t-meta">{{ t.seats }} seats</span></a>{% endfor %}
+        {% for t in loose %}<a class="tile {{ t.status }}" href="{% url 'restaurant:table_edit' t.pk %}" style="min-height:86px"><span class="t-name">{{ t.name }}</span><span class="t-meta">{{ t.seats }} seat{{ t.seats|pluralize }}</span></a>{% endfor %}
       </div></div>
     </div>
     {% endif %}
@@ -42,11 +42,11 @@
     {% csrf_token %}
     <div class="card-head"><h3>Add tables in bulk</h3></div>
     <div class="card-body stack" style="gap:12px">
-      <div class="field"><label>Area</label><select name="area"><option value="">No area</option>{% for a in areas %}<option value="{{ a.pk }}">{{ a.name }}</option>{% endfor %}</select></div>
+      <div class="field"><label for="bulk-area">Area</label><select name="area" id="bulk-area"><option value="">No area</option>{% for a in areas %}<option value="{{ a.pk }}">{{ a.name }}</option>{% endfor %}</select></div>
       <div class="form-grid" style="gap:12px">
-        <div class="field"><label>Name prefix</label><input type="text" name="prefix" value="T" maxlength="10"></div>
-        <div class="field"><label>How many</label><input type="number" name="count" value="6" min="1" max="50"></div>
-        <div class="field"><label>Seats each</label><input type="number" name="seats" value="4" min="1"></div>
+        <div class="field"><label for="bulk-prefix">Name prefix</label><input type="text" name="prefix" id="bulk-prefix" autocomplete="off" value="T" maxlength="10"></div>
+        <div class="field"><label for="bulk-count">How many</label><input type="number" name="count" id="bulk-count" autocomplete="off" value="6" min="1" max="50"></div>
+        <div class="field"><label for="bulk-seats">Seats each</label><input type="number" name="seats" id="bulk-seats" autocomplete="off" value="4" min="1"></div>
       </div>
       <p class="muted small mb-0">Creates T1, T2, T3… skipping names that already exist. Use prefix “R” for hotel rooms.</p>
     </div>

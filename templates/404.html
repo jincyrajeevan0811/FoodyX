@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Page not found · {{ site_name|default:"FoodyX" }}{% endblock %}
+{% block body %}
+<div style="min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(700px 400px at 50% 0%,rgba(99,102,241,.14),transparent 60%)">
+  <div class="card card-pad center" style="max-width:460px;padding:40px 32px">
+    <div style="width:64px;height:64px;border-radius:20px;margin:0 auto 16px;display:grid;place-items:center;background:var(--brand-50);color:var(--brand-600)"><i data-lucide="search-x" class="icon-lg"></i></div>
+    <div class="muted small strong" style="letter-spacing:.08em">ERROR 404</div>
+    <h1 style="font-size:24px;margin-top:6px">We couldn't find that page</h1>
+    <p class="muted mt-2">The link may be old, or the order, bill or item it points to was removed or belongs to another restaurant.</p>
+    <div class="row mt-3" style="justify-content:center">
+      {% if request.user.is_authenticated %}
+      <a class="btn btn-primary" href="{% url 'core:home_redirect' %}">Go to my home</a>
+      {% else %}
+      <a class="btn btn-primary" href="{% url 'core:landing' %}">Go to the home page</a>
+      {% endif %}
+      <button type="button" class="btn btn-outline" onclick="history.back()">Go back</button>
+    </div>
+  </div>
+</div>
+{% endblock %}

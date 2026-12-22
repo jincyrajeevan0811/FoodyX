@@ -18,8 +18,8 @@
         {% for item in group.items %}
         <a class="side-link" href="{{ item.url }}" data-label="{{ item.label|lower }}">
           <i data-lucide="{{ item.icon }}"></i>{{ item.label }}
-          {% if item.code == "orders" and awaiting_count %}<span class="count">{{ awaiting_count }}</span>{% endif %}
-          {% if item.code == "serve" and serve_count %}<span class="count count-green">{{ serve_count }}</span>{% endif %}
+          {% if item.code == "orders" %}<span class="count" data-nav-count="orders"{% if not awaiting_count %} hidden{% endif %}>{{ awaiting_count|default:0 }}</span>{% endif %}
+          {% if item.code == "serve" %}<span class="count count-green" data-nav-count="serve"{% if not serve_count %} hidden{% endif %}>{{ serve_count|default:0 }}</span>{% endif %}
         </a>
         {% endfor %}
       </div>
@@ -48,7 +48,7 @@
         <div class="sub">{% block subheading %}{{ current_restaurant.name }}{% endblock %}</div>
       </div>
       <div class="top-actions">
-        <div class="jump"><i data-lucide="search"></i><input type="search" placeholder="Jump to…" data-jump aria-label="Jump to a page"><kbd>Ctrl K</kbd></div>
+        <div class="jump"><i data-lucide="search"></i><input type="search" id="fx-jump" name="jump" autocomplete="off" placeholder="Jump to…" data-jump aria-label="Jump to a page"><kbd>Ctrl K</kbd></div>
         {% block top_actions %}{% endblock %}
         {% if allowed_modules|has_module:"pos" %}
         <div class="dropdown new-order-dd" data-dropdown>

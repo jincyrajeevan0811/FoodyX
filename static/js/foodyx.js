@@ -37,10 +37,26 @@
           if (html === null) return;
           el.innerHTML = html;
           FX.icons();
+          FX.applyCounts(el);
           if (onSwap) onSwap(el);
         })
         .catch(function () { /* offline: keep showing the last data */ });
     }, ms || 10000);
+  };
+  // Partials carry <div hidden data-counts='{"new":2,"nav:serve":1}'>: copy the
+  // numbers into tab badges ([data-count-key]) and sidebar badges ([data-nav-count]).
+  FX.applyCounts = function (root) {
+    var holder = (root || document).querySelector("[data-counts]");
+    if (!holder) return;
+    var counts; try { counts = JSON.parse(holder.getAttribute("data-counts")); } catch (e) { return; }
+    Object.keys(counts).forEach(function (k) {
+      var n = Number(counts[k]) || 0;
+      var sel = k.indexOf("nav:") === 0 ? '[data-nav-count="' + k.slice(4) + '"]' : '[data-count-key="' + k + '"]';
+      document.querySelectorAll(sel).forEach(function (el) {
+        el.textContent = n;
+        if (el.hasAttribute("data-nav-count")) el.hidden = n === 0;
+      });
+    });
   };
   FX.beep = function () {
     try {
@@ -75,11 +91,42 @@
       });
     }
 
-    // dropdowns
+    // dropdowns: opening one closes any other that is open
     document.querySelectorAll("[data-dropdown]").forEach(function (dd) {
       var trigger = dd.querySelector("[data-dropdown-trigger]");
       if (!trigger) return;
-      trigger.addEventListener("click", function (e) { e.stopPropagation(); dd.classList.toggle("open"); });
+      trigger.setAttribute("aria-expanded", "false");
+      trigger.addEventListener("click", function (e) {
+        e.stopPropagation();
+        var willOpen = !dd.classList.contains("open");
+        document.querySelectorAll("[data-dropdown].open").forEach(function (o) {
+          o.classList.remove("open");
+          var t = o.querySelector("[data-dropdown-trigger]"); if (t) t.setAttribute("aria-expanded", "false");
+        });
+        if (willOpen) { dd.classList.add("open"); trigger.setAttribute("aria-expanded", "true"); }
+      });
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") document.querySelectorAll("[data-dropdown].open").forEach(function (o) { o.classList.remove("open"); });
+    });
+
+    // show / hide password on every password field
+    var EYE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>';
+    var EYE_OFF = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.9 4.2A10 10 0 0 1 12 4c6.5 0 10 8 10 8a17 17 0 0 1-2.2 3.3M6.6 6.6C3.8 8.4 2 12 2 12s3.5 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M14.1 14.1A3 3 0 0 1 9.9 9.9M2 2l20 20"/></svg>';
+    document.querySelectorAll('input[type="password"]').forEach(function (inp) {
+      if (inp.closest(".pw-wrap") || inp.hasAttribute("data-no-eye")) return;
+      var wrap = document.createElement("span"); wrap.className = "pw-wrap";
+      inp.parentNode.insertBefore(wrap, inp); wrap.appendChild(inp);
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "pw-eye"; b.innerHTML = EYE; b.setAttribute("aria-label", "Show password");
+      b.addEventListener("click", function () {
+        var show = inp.type === "password";
+        inp.type = show ? "text" : "password";
+        b.innerHTML = show ? EYE_OFF : EYE;
+        b.setAttribute("aria-label", show ? "Hide password" : "Show password");
+        inp.focus();
+      });
+      wrap.appendChild(b);
     });
     document.addEventListener("click", function (e) {
       document.querySelectorAll("[data-dropdown].open").forEach(function (dd) {

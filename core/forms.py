@@ -10,6 +10,7 @@ class LoginForm(forms.Form):
         widget=forms.TextInput(attrs={"autofocus": True, "autocomplete": "username", "placeholder": "98xxxxxx10 or you@restaurant.com"}),
     )
     password = forms.CharField(widget=forms.PasswordInput(attrs={"autocomplete": "current-password", "placeholder": "••••••••"}))
+    remember = forms.BooleanField(label="Remember me", required=False, initial=True)
 
     def __init__(self, request=None, *args, **kwargs):
         self.request = request
@@ -95,3 +96,11 @@ class ProfileForm(forms.ModelForm):
 
     def clean_email(self):
         return _clean_unique_email(self, self.cleaned_data.get("email"))
+
+
+class ForgotPasswordForm(forms.Form):
+    identifier = forms.CharField(
+        label="Mobile number, email or username", max_length=150,
+        widget=forms.TextInput(attrs={"autofocus": True, "autocomplete": "username",
+                                      "placeholder": "98xxxxxx10 or you@restaurant.com"}),
+    )

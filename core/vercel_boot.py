@@ -110,6 +110,58 @@ def _sync_schema(alias):
         logger.warning("Added to the database schema: %s", ", ".join(added))
 
 
+STATE_TABLE = "fx_schema_state"
+
+
+def schema_fingerprint():
+    """A short hash of every table and column the code expects."""
+    import hashlib
+
+    from django.apps import apps
+    from django.db import connection
+
+    parts = []
+    for model in sorted(apps.get_models(), key=lambda m: m._meta.db_table):
+        meta = model._meta
+        if not meta.managed or meta.proxy:
+            continue
+        cols = sorted(f"{f.column}:{f.db_type(connection)}:{f.null}" for f in meta.local_fields if f.column)
+        parts.append(meta.db_table + "(" + ",".join(cols) + ")")
+        for f in meta.local_many_to_many:
+            parts.append(f"m2m:{f.m2m_db_table()}")
+    return hashlib.sha256("|".join(parts).encode()).hexdigest()[:32]
+
+
+def _stored_fingerprint():
+    from django.db import connection
+
+    try:
+        with connection.cursor() as cur:
+            cur.execute(f"SELECT fingerprint FROM {STATE_TABLE} WHERE id = 1")
+            row = cur.fetchone()
+        return row[0] if row else None
+    except Exception:
+        # Table not there yet (first start) or the database is unreachable:
+        # take the slow, careful path.
+        try:
+            connection.close()
+        except Exception:
+            pass
+        return None
+
+
+def _store_fingerprint(alias, fingerprint):
+    from django.db import connections
+
+    try:
+        with connections[alias].cursor() as cur:
+            cur.execute(f"CREATE TABLE IF NOT EXISTS {STATE_TABLE} (id integer PRIMARY KEY, fingerprint varchar(64) NOT NULL)")
+            cur.execute(f"DELETE FROM {STATE_TABLE} WHERE id = 1")
+            cur.execute(f"INSERT INTO {STATE_TABLE} (id, fingerprint) VALUES (1, %s)", [fingerprint])
+    except Exception as exc:  # not fatal: the next start just takes the slow path
+        logger.warning("Could not record the schema version: %s", exc)
+
+
 def prepare_database():
     """Returns True when the tables are in place."""
     global LAST_ERROR
@@ -120,6 +172,14 @@ def prepare_database():
     if not getattr(settings, "DATABASE_URL", None):
         logger.warning("No Postgres connection string found; skipping database preparation.")
         return False
+
+    # Fast path: if the database already matches this version of the code,
+    # skip migrations entirely. One small query instead of 10-20 seconds of
+    # makemigrations + migrate + schema checks on every cold start.
+    fingerprint = schema_fingerprint()
+    if _stored_fingerprint() == fingerprint:
+        LAST_ERROR = ""
+        return True
 
     temp_apps = getattr(settings, "FX_TEMP_MIGRATIONS", [])
     try:
@@ -144,6 +204,7 @@ def prepare_database():
             _sync_schema(alias)
             LAST_ERROR = ""
             _seed_if_empty()
+            _store_fingerprint(alias, fingerprint)
         finally:
             if can_lock:
                 try:

@@ -41,7 +41,7 @@ ORDER_TABS = [
 def orders(request):
     r = request.restaurant
     tab = request.GET.get("tab") or ("awaiting" if Order.objects.filter(restaurant=r, status="awaiting").exists() else "active")
-    qs = Order.objects.filter(restaurant=r).select_related("table", "created_by")
+    qs = Order.objects.filter(restaurant=r).select_related("table", "created_by", "join_target")
     if tab == "awaiting":
         qs = qs.filter(status="awaiting")
     elif tab == "active":
@@ -56,6 +56,8 @@ def orders(request):
     q = request.GET.get("q", "").strip()
     if q:
         qs = search_orders(qs, q)
+    if tab == "awaiting":
+        qs = qs.prefetch_related("items")
     page = Paginator(qs.order_by("-created_at"), 25).get_page(request.GET.get("page"))
     counts = {
         "awaiting": Order.objects.filter(restaurant=r, status="awaiting").count(),

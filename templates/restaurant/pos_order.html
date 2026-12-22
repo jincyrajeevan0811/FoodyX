@@ -47,7 +47,7 @@
   <div>
     <div class="card card-pad mb-2" style="padding:12px">
       <div class="row">
-        <div class="input-icon" style="flex:1"><i data-lucide="search"></i><input type="search" id="menuSearch" placeholder="Search dishes… (press / to focus)" autocomplete="off"></div>
+        <div class="input-icon" style="flex:1"><i data-lucide="search"></i><input type="search" id="menuSearch" name="menu_search" aria-label="Search dishes" placeholder="Search dishes… (press / to focus)" autocomplete="off"></div>
       </div>
       <div class="chips mt-2" id="catChips"></div>
     </div>
@@ -134,7 +134,11 @@
         <button type="button" class="btn btn-dark btn-block" data-open="payModal" {% if not order.total %}disabled{% endif %}><i data-lucide="wallet" class="icon-sm"></i>Pay {{ order.balance|inr }}</button>
       {% endif %}
       {% if can_discount and order.is_open and order.payment_status != "paid" %}<button type="button" class="btn btn-ghost btn-block" data-open="discountModal"><i data-lucide="percent" class="icon-sm"></i>Discount</button>{% endif %}
+      {% if servable and order.is_open %}
       <form method="post" action="{% url 'restaurant:pos_serve' order.pk %}">{% csrf_token %}<button class="btn btn-ghost btn-block"><i data-lucide="hand-platter" class="icon-sm"></i>Mark served</button></form>
+      {% elif all_served %}
+      <span class="btn btn-ghost btn-block disabled" aria-disabled="true"><i data-lucide="check-check" class="icon-sm"></i>All served</span>
+      {% endif %}
     </div>
     <div class="card-foot row wrap small">
       {% for k in kots %}<a class="btn btn-ghost btn-xs" href="{% url 'restaurant:kot_print' order.pk k %}" target="_blank"><i data-lucide="ticket" class="icon-sm"></i>KOT {{ k }}</a>{% endfor %}
@@ -157,9 +161,9 @@
         </div>
         <div id="payRows" class="stack" style="gap:10px"></div>
         {% if split_allowed %}<button type="button" class="btn btn-ghost btn-sm mt-2" id="addSplit"><i data-lucide="split" class="icon-sm"></i>Split across another method</button>{% endif %}
-        <div class="field mt-3" id="tenderWrap"><label>Cash received from guest</label><input type="number" step="0.01" name="tendered" id="tendered" placeholder="{{ order.balance }}"></div>
+        <div class="field mt-3" id="tenderWrap"><label for="tendered">Cash received from guest</label><input type="number" step="0.01" min="0" name="tendered" id="tendered" autocomplete="off" placeholder="{{ order.balance }}"></div>
         <div class="alert alert-green mt-2 hide" id="changeBox"><i data-lucide="coins" class="icon-sm"></i><div>Give back <b id="changeAmt">₹0</b></div></div>
-        <div class="field mt-2"><label>Reference (UPI / card txn, optional)</label><input type="text" name="reference" maxlength="80"></div>
+        <div class="field mt-2"><label for="pay-reference">Reference (UPI / card txn, optional)</label><input type="text" name="reference" id="pay-reference" maxlength="80" autocomplete="off"></div>
       </div>
       <div class="modal-foot"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary"><i data-lucide="check" class="icon-sm"></i>Confirm payment</button></div>
     </form>
@@ -171,8 +175,8 @@
       <div class="modal-head"><h3>Discount</h3><button class="icon-btn x" data-close type="button"><i data-lucide="x"></i></button></div>
       <div class="modal-body stack" style="gap:12px">
         <div class="tabs"><label class="tab"><input type="radio" name="mode" value="percent" checked> Percent</label><label class="tab"><input type="radio" name="mode" value="flat"> Flat ₹</label>{% if coupons %}<label class="tab"><input type="radio" name="mode" value="coupon"> Coupon</label>{% endif %}</div>
-        <div class="field"><label>Value</label><input type="number" step="0.01" min="0" name="value" placeholder="10"></div>
-        {% if coupons %}<div class="field"><label>Coupon</label><select name="coupon"><option value="">—</option>{% for c in coupons %}<option value="{{ c.code }}">{{ c.code }} — {{ c.description|default:c.get_discount_type_display }}</option>{% endfor %}</select></div>{% endif %}
+        <div class="field"><label for="disc-value">Value</label><input type="number" step="0.01" min="0" name="value" id="disc-value" placeholder="10" autocomplete="off"></div>
+        {% if coupons %}<div class="field"><label for="disc-coupon">Coupon</label><select name="coupon" id="disc-coupon"><option value="">—</option>{% for c in coupons %}<option value="{{ c.code }}">{{ c.code }} — {{ c.description|default:c.get_discount_type_display }}</option>{% endfor %}</select></div>{% endif %}
       </div>
       <div class="modal-foot"><button type="button" class="btn btn-ghost" data-close>Cancel</button><button class="btn btn-primary">Apply</button></div>
     </form>
@@ -182,7 +186,7 @@
     <form method="post" action="{% url 'restaurant:pos_cancel_order' order.pk %}">
       {% csrf_token %}
       <div class="modal-head"><h3>Cancel order #{{ order.number }}?</h3><button class="icon-btn x" data-close type="button"><i data-lucide="x"></i></button></div>
-      <div class="modal-body"><div class="field"><label>Reason</label><input type="text" name="reason" placeholder="Guest left, wrong order…" required></div></div>
+      <div class="modal-body"><div class="field"><label for="cancel-reason">Reason</label><input type="text" name="reason" id="cancel-reason" placeholder="Guest left, wrong order…" required autocomplete="off"></div></div>
       <div class="modal-foot"><button type="button" class="btn btn-ghost" data-close>Keep order</button><button class="btn btn-danger">Cancel order</button></div>
     </form>
   </dialog>

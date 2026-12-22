@@ -1,5 +1,5 @@
 {% load foodyx_tags %}
-<div data-ready-count="{{ ready_count }}"></div>
+<div data-ready-count="{{ ready_count }}" hidden data-counts='{"total": {{ total|default:0 }}, "nav:serve": {{ my_count|default:0 }}}'></div>
 {% for code, title, cards in sections %}
 {% if cards or code == "mine" %}
 <div class="serve-section">

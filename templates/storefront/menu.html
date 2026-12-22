@@ -72,7 +72,7 @@
 </main>
 
 {% if can_order %}
-<button class="gx-cartbar" id="cartBar" type="button" data-sheet="cartSheet">
+<button class="gx-cartbar" id="cartBar" type="button" data-sheet="cartSheet" aria-controls="cartSheet" aria-label="View cart and checkout">
   <span><b id="cartCount">0 items</b><small id="cartTotal">₹0</small></span>
   <span class="go">View cart <i data-lucide="arrow-right" class="icon-sm"></i></span>
 </button>
@@ -342,9 +342,13 @@
 
   // ---------- sheets
   var overlay = document.getElementById("overlay"), openSheet = null;
-  function show(id) { hide(); openSheet = document.getElementById(id); if (!openSheet) return; openSheet.classList.add("show"); overlay.classList.add("show"); document.body.style.overflow = "hidden"; icons(); }
-  function hide() { if (openSheet) openSheet.classList.remove("show"); overlay.classList.remove("show"); document.body.style.overflow = ""; openSheet = null; }
+  function show(id) { hide(); openSheet = document.getElementById(id); if (!openSheet) return; openSheet.classList.add("show"); openSheet.setAttribute("aria-hidden", "false"); overlay.classList.add("show"); document.body.style.overflow = "hidden"; icons(); }
+  function hide() { if (openSheet) { openSheet.classList.remove("show"); openSheet.setAttribute("aria-hidden", "true"); } overlay.classList.remove("show"); document.body.style.overflow = ""; openSheet = null; }
   overlay.addEventListener("click", hide);
+  // The cart bar opens checkout directly too (click, Enter or Space), even if
+  // another script stops the click from reaching the page-wide handler.
+  var cartBarEl = document.getElementById("cartBar");
+  if (cartBarEl) cartBarEl.addEventListener("click", function (e) { e.preventDefault(); e.stopPropagation(); show("cartSheet"); });
   document.addEventListener("keydown", function (e) { if (e.key === "Escape") hide(); });
 
   var detailId = null, dq = 1;

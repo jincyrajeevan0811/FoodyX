@@ -7,9 +7,9 @@
 <div class="row wrap between mb-3">
   <div class="tabs">
     <a class="tab{% if not status %} active{% endif %}" href="?station={{ station|urlencode }}">All</a>
-    <a class="tab{% if status == 'new' %} active{% endif %}" href="?status=new&station={{ station|urlencode }}">New <span class="n">{{ counts.new }}</span></a>
-    <a class="tab{% if status == 'preparing' %} active{% endif %}" href="?status=preparing&station={{ station|urlencode }}">Cooking <span class="n" style="background:var(--amber)">{{ counts.preparing }}</span></a>
-    <a class="tab{% if status == 'ready' %} active{% endif %}" href="?status=ready&station={{ station|urlencode }}">Waiting for pickup <span class="n" style="background:var(--green)">{{ counts.ready }}</span></a>
+    <a class="tab{% if status == 'new' %} active{% endif %}" href="?status=new&station={{ station|urlencode }}">New <span class="n" data-count-key="new">{{ counts.new }}</span></a>
+    <a class="tab{% if status == 'preparing' %} active{% endif %}" href="?status=preparing&station={{ station|urlencode }}">Cooking <span class="n" style="background:var(--amber)" data-count-key="preparing">{{ counts.preparing }}</span></a>
+    <a class="tab{% if status == 'ready' %} active{% endif %}" href="?status=ready&station={{ station|urlencode }}">Waiting for pickup <span class="n" style="background:var(--green)" data-count-key="ready">{{ counts.ready }}</span></a>
   </div>
   {% if stations %}
   <div class="chips">
@@ -42,7 +42,7 @@
     fetch(f.getAttribute("action"), { method: "POST", body: new FormData(f), headers: { "x-requested-with": "fetch" }, credentials: "same-origin" })
       .then(function () { return fetch("{% url 'restaurant:kitchen' %}?partial=1&status={{ status }}&station={{ station|urlencode }}", { credentials: "same-origin" }); })
       .then(function (r) { return r.text(); })
-      .then(function (html) { document.getElementById("kdsGrid").innerHTML = html; FX.icons(); last = newCount(); })
+      .then(function (html) { var g = document.getElementById("kdsGrid"); g.innerHTML = html; FX.icons(); FX.applyCounts(g); last = newCount(); })
       .catch(function () { f.submit(); });
   });
   document.getElementById("kdsGrid").addEventListener("click", function (e) {

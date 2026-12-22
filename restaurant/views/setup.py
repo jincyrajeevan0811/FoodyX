@@ -71,6 +71,22 @@ def staff_toggle(request, pk):
 
 
 @restaurant_required("staff")
+@require_POST
+def staff_delete(request, pk):
+    """Delete a staff login for good (test or old accounts). Orders and bills
+    they handled are kept; they just no longer show a staff name."""
+    member = get_object_or_404(User, pk=pk, restaurant=request.restaurant)
+    if member.pk == request.user.pk or member.role == "owner":
+        messages.error(request, "You can't delete your own login or the owner's login.")
+        return redirect("restaurant:staff")
+    name = f"{member.display_name} ({member.role_label})"
+    member.delete()
+    log_activity(request, "Staff deleted", name)
+    messages.success(request, f"{name} was deleted. Their past orders and bills are kept.")
+    return redirect("restaurant:staff")
+
+
+@restaurant_required("staff")
 def staff_permissions(request):
     from saas.views import _permissions_matrix
 

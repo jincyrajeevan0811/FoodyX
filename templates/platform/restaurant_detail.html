@@ -11,8 +11,8 @@
 <div class="grid g-4">
   <div class="card stat"><div class="label">Status</div><div class="value" style="font-size:20px">{% if sub %}{% badge sub.effective_status %}{% else %}—{% endif %}</div><div class="hint">{{ sub.plan.name }} · {{ sub.get_billing_cycle_display }}</div></div>
   <div class="card stat lime"><div class="label">Valid until</div><div class="value" style="font-size:20px">{{ sub.current_period_end|date:"d M Y" }}</div><div class="hint">{% if sub.is_live %}{{ sub.days_left }} days left{% else %}Not active{% endif %}</div></div>
-  <div class="card stat violet"><div class="label">Sales (30 days)</div><div class="value">{{ stats.sales_30|inr }}</div><div class="hint">{{ stats.orders_total }} orders all time · {{ stats.orders_today }} today</div></div>
-  <div class="card stat blue"><div class="label">Setup</div><div class="value">{{ stats.menu_items }}</div><div class="hint">menu items · {{ stats.tables }} tables · {{ staff|length }} logins</div></div>
+  <div class="card stat violet"><div class="label">Sales (30 days)</div><div class="value">{{ stats.sales_30|inr }}</div><div class="hint">{{ stats.orders_total }} order{{ stats.orders_total|pluralize }} all time · {{ stats.orders_today }} today</div></div>
+  <div class="card stat blue"><div class="label">Setup</div><div class="value">{{ stats.menu_items }}</div><div class="hint">menu items · {{ stats.tables }} table{{ stats.tables|pluralize }} · {{ staff|length }} login{{ staff|length|pluralize }}</div></div>
 </div>
 
 <div class="grid g-main mt-3">

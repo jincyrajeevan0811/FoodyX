@@ -53,9 +53,9 @@
 
 [data-theme="dark"] {
   --ink: #e2e8f0;
-  --ink-2: #cbd5e1;
-  --muted: #94a3b8;
-  --line: #1e293b;
+  --ink-2: #d5dde8;
+  --muted: #b4c0d0;
+  --line: #273449;
   --line-2: #172033;
   --bg: #0b1120;
   --surface: #111827;
@@ -125,7 +125,9 @@ code { background: var(--line-2); padding: 2px 6px; border-radius: 6px; font-siz
 .topbar .sub { color: var(--muted); font-size: 12.5px; }
 .jump { position: relative; width: 260px; }
 .jump input { height: 38px; padding-left: 36px; padding-right: 44px; background: var(--surface); }
-.jump [data-lucide] { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--muted); width: 16px; }
+.jump > [data-lucide], .jump > svg { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--muted); width: 16px; height: 16px; pointer-events: none; z-index: 1; }
+.jump input[type="search"] { padding-left: 36px; padding-right: 52px; width: 100%; }
+.jump input[type="search"]::-webkit-search-cancel-button { display: none; }
 .jump kbd { position: absolute; right: 9px; top: 50%; transform: translateY(-50%); font: inherit; font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 5px; padding: 0 6px; background: var(--surface-2); }
 .top-actions { margin-left: auto; display: flex; align-items: center; gap: 8px; }
 .icon-btn { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); cursor: pointer; position: relative; }
@@ -856,3 +858,15 @@ dialog.modal::backdrop { background: rgba(15, 23, 42, .5); backdrop-filter: blur
 .pay-pref { display: flex; align-items: center; gap: 8px; margin: 0 18px 12px; padding: 9px 12px; border-radius: 10px; font-size: 13px; }
 .pay-pref.pref-upi { background: var(--violet-bg); color: #5b21b6; }
 .pay-pref.pref-cash { background: var(--green-bg, #dcfce7); color: #166534; }
+
+/* dark mode: lighter secondary text so hints, captions and table headers stay readable */
+[data-theme="dark"] .muted, [data-theme="dark"] .help, [data-theme="dark"] .tiny, [data-theme="dark"] th { color: var(--muted); }
+[data-theme="dark"] ::placeholder { color: #8b98ab; opacity: 1; }
+
+/* show / hide password */
+.pw-wrap { position: relative; display: block; }
+.pw-wrap input { padding-right: 46px; width: 100%; }
+.pw-eye { position: absolute; right: 4px; top: 50%; transform: translateY(-50%); width: 38px; height: 38px; border: 0; background: transparent; color: var(--muted); border-radius: 8px; display: grid; place-items: center; cursor: pointer; }
+.pw-eye:hover { color: var(--ink); background: var(--hover); }
+.pw-eye svg { width: 18px; height: 18px; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }

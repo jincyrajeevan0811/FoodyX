@@ -109,16 +109,18 @@ def home_url_for(user):
     if user.is_platform and not user.restaurant_id:
         return "saas:overview"
     mods = user_modules(user)
-    for code, url in (
-        ("dashboard", "restaurant:dashboard"),
-        ("pos", "restaurant:pos"),
-        ("kitchen", "restaurant:kitchen"),
-        ("rider", "restaurant:rider"),
-        ("inventory", "restaurant:inventory"),
-    ):
-        if code in mods:
-            return url
-    return "restaurant:billing" if user.role in ("owner", "admin") else "restaurant:dashboard"
+    preferred = ["dashboard", "pos", "kitchen", "rider", "inventory", "menu"]
+    from core.modules import MODULES
+
+    urls = {code: url for code, _l, _i, _g, url in MODULES}
+    # The usual landing page for the role first, then any page they may open,
+    # so nobody is sent to a page that only says "No access".
+    for code in preferred + [m[0] for m in MODULES]:
+        if code in mods and code in urls:
+            return urls[code]
+    if user.role in ("owner", "admin"):
+        return "restaurant:billing"
+    return "core:no_access"
 
 
 # --------------------------------------------------------------- platform

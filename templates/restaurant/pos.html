@@ -41,7 +41,7 @@
           <span class="t-amt num">{{ t.current.total|inr }}</span>
           <span class="t-meta"><i data-lucide="clock" class="icon-sm" style="vertical-align:-3px"></i> {{ t.current.age_display }} · {{ t.current.kitchen_status }}</span>
         {% else %}
-          <span class="t-meta"><i data-lucide="users" class="icon-sm" style="vertical-align:-3px"></i> {{ t.seats }} seats</span>
+          <span class="t-meta"><i data-lucide="users" class="icon-sm" style="vertical-align:-3px"></i> {{ t.seats }} seat{{ t.seats|pluralize }}</span>
         {% endif %}
       </a>
       {% if not t.current %}

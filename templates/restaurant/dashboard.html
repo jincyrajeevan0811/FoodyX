@@ -17,9 +17,15 @@
 </section>
 
 <div class="kpis mt-3">
+  {% if can_see_sales %}
   <div class="kpi"><span class="k-ico"><i data-lucide="indian-rupee"></i></span><div><small>Today's sales</small><b>{{ stats.sales|inr }}</b><span>Discounts {{ stats.discounts|inr }}</span></div></div>
-  <div class="kpi"><span class="k-ico cyan"><i data-lucide="check-check"></i></span><div><small>Orders completed</small><b>{{ stats.completed }}</b><span>{{ stats.guests }} guests · {{ stats.cancelled }} cancelled</span></div></div>
+  <div class="kpi"><span class="k-ico cyan"><i data-lucide="check-check"></i></span><div><small>Orders completed</small><b>{{ stats.completed }}</b><span>{{ stats.guests }} guest{{ stats.guests|pluralize }} · {{ stats.cancelled }} cancelled</span></div></div>
   <div class="kpi"><span class="k-ico violet"><i data-lucide="receipt"></i></span><div><small>Avg. order value</small><b>{{ stats.avg|inr }}</b><span>per completed order</span></div></div>
+  {% else %}
+  <div class="kpi"><span class="k-ico"><i data-lucide="bell-ring"></i></span><div><small>Waiting for OK</small><b>{{ awaiting|length }}</b><span>new QR &amp; online orders</span></div></div>
+  <div class="kpi"><span class="k-ico cyan"><i data-lucide="hand-platter"></i></span><div><small>Ready to serve</small><b>{{ ready_count }}</b><span>order{{ ready_count|pluralize }} at the pass</span></div></div>
+  <div class="kpi"><span class="k-ico violet"><i data-lucide="check-check"></i></span><div><small>Completed today</small><b>{{ stats.completed }}</b><span>{{ stats.guests }} guest{{ stats.guests|pluralize }} served</span></div></div>
+  {% endif %}
   <div class="kpi"><span class="k-ico amber"><i data-lucide="flame"></i></span><div><small>Running now</small><b>{{ stats.running }}</b><span>open orders on the floor</span></div></div>
 </div>
 
@@ -51,6 +57,15 @@
   </div>
 
   <div class="stack">
+    {% if not can_see_sales %}
+    <div class="card">
+      <div class="card-head"><h3>Food ready at the pass</h3></div>
+      <div class="card-body">
+        {% if ready_count %}<p class="mb-2"><b>{{ ready_count }}</b> order{{ ready_count|pluralize }} waiting to be served.</p>{% else %}<p class="muted mb-2">Nothing waiting right now.</p>{% endif %}
+        {% if allowed_modules|has_module:"pos" %}<a class="btn btn-primary btn-sm" href="{% url 'restaurant:serve' %}"><i data-lucide="hand-platter" class="icon-sm"></i>Open Ready to Serve</a>{% endif %}
+      </div>
+    </div>
+    {% else %}
     <div class="card">
       <div class="card-head"><h3>Top sellers today</h3></div>
       <div class="card-body" style="padding-top:6px;padding-bottom:6px">
@@ -59,6 +74,7 @@
         {% empty %}<p class="muted" style="padding:12px 0">No sales yet today.</p>{% endfor %}
       </div>
     </div>
+    {% endif %}
 
     {% if insights %}
     <div class="card">

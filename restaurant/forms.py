@@ -1,3 +1,4 @@
+import re
 from django import forms
 from django.contrib.auth import get_user_model
 
@@ -8,6 +9,18 @@ from .models import (
 )
 
 User = get_user_model()
+
+
+PHONE_ERROR = "Invalid phone number. Enter a 10-digit mobile number (digits only, + and spaces allowed)."
+
+
+def clean_mobile(raw):
+    """Digits with an optional leading +; 10 to 13 digits. Letters are an error."""
+    raw = (raw or "").strip()
+    compact = re.sub(r"[\s\-().]", "", raw)
+    if not re.fullmatch(r"\+?\d{10,13}", compact):
+        raise forms.ValidationError(PHONE_ERROR)
+    return compact
 
 
 class MenuItemForm(forms.ModelForm):
@@ -58,14 +71,21 @@ class CustomerForm(forms.ModelForm):
     class Meta:
         model = Customer
         fields = ["name", "phone", "email", "birthday", "address", "loyalty_points", "notes"]
-        widgets = {"birthday": forms.DateInput(attrs={"type": "date"}), "address": forms.Textarea(attrs={"rows": 2})}
+        widgets = {
+            "birthday": forms.DateInput(attrs={"type": "date"}),
+            "address": forms.Textarea(attrs={"rows": 2, "autocomplete": "street-address"}),
+            "name": forms.TextInput(attrs={"autocomplete": "name"}),
+            "phone": forms.TextInput(attrs={"type": "tel", "inputmode": "tel", "autocomplete": "tel",
+                                            "placeholder": "10-digit mobile number"}),
+            "email": forms.EmailInput(attrs={"autocomplete": "email"}),
+        }
 
     def __init__(self, *args, restaurant=None, **kwargs):
         super().__init__(*args, **kwargs)
         self.restaurant = restaurant
 
     def clean_phone(self):
-        phone = "".join(ch for ch in self.cleaned_data["phone"] if ch.isdigit() or ch == "+")
+        phone = clean_mobile(self.cleaned_data["phone"])
         qs = Customer.objects.filter(restaurant=self.restaurant, phone=phone)
         if self.instance.pk:
             qs = qs.exclude(pk=self.instance.pk)
@@ -105,8 +125,7 @@ class DeviceForm(forms.ModelForm):
 
 class StaffForm(forms.ModelForm):
     role = forms.ChoiceField(choices=[c for c in RESTAURANT_ROLE_CHOICES if c[0] != "owner"])
-    password = forms.CharField(required=False, min_length=6, widget=forms.PasswordInput(render_value=False),
-                               help_text="Leave empty to keep the current password.")
+    password = forms.CharField(required=False, min_length=6, widget=forms.PasswordInput(render_value=False))
 
     class Meta:
         model = User
@@ -118,12 +137,22 @@ class StaffForm(forms.ModelForm):
         self.restaurant = restaurant
         self.fields["phone"].required = True
         self.fields["first_name"].required = True
+        if self.instance.pk:
+            self.fields["password"].label = "New password"
+            self.fields["password"].help_text = "Leave empty to keep the current password."
+        else:
+            self.fields["password"].help_text = "At least 6 characters. Share it with them so they can sign in."
+        pw = self.fields["password"].widget
+        pw.attrs["autocomplete"] = "new-password"
+        self.fields["phone"].widget.attrs.update({"type": "tel", "inputmode": "tel", "autocomplete": "off"})
+        self.fields["email"].widget.attrs.setdefault("autocomplete", "off")
+        self.fields["pin"].widget.attrs.update({"inputmode": "numeric", "autocomplete": "off", "maxlength": "4"})
         if self.instance.pk and self.instance.role == "owner":
             self.fields["role"].choices = RESTAURANT_ROLE_CHOICES
             self.fields["role"].disabled = True
 
     def clean_phone(self):
-        phone = "".join(ch for ch in (self.cleaned_data.get("phone") or "") if ch.isdigit() or ch == "+")
+        phone = clean_mobile(self.cleaned_data.get("phone") or "")
         qs = User.objects.filter(phone=phone)
         if self.instance.pk:
             qs = qs.exclude(pk=self.instance.pk)

@@ -3,6 +3,7 @@ import uuid
 from decimal import ROUND_HALF_UP, Decimal
 
 from django.conf import settings
+from django.core.validators import MinValueValidator
 from django.db import models
 from django.db.models import Sum
 from django.utils import timezone
@@ -50,10 +51,10 @@ class Restaurant(models.Model):
 
     # Billing settings
     bill_footer = models.CharField(max_length=200, blank=True, default="Thank you! Visit again.")
-    service_charge_percent = models.DecimalField(max_digits=5, decimal_places=2, default=0)
+    service_charge_percent = models.DecimalField(max_digits=5, decimal_places=2, default=0, validators=[MinValueValidator(0)])
     round_off = models.BooleanField(default=True)
     charge_gst = models.BooleanField(default=False)
-    gst_percent = models.DecimalField(max_digits=5, decimal_places=2, default=Decimal("5.00"))
+    gst_percent = models.DecimalField(max_digits=5, decimal_places=2, default=Decimal("5.00"), validators=[MinValueValidator(0)])
     loyalty_enabled = models.BooleanField(default=True)
     loyalty_points_per_100 = models.PositiveIntegerField(default=1)
 
@@ -63,9 +64,9 @@ class Restaurant(models.Model):
     online_ordering_enabled = models.BooleanField(default=True)
     accept_online_payment = models.BooleanField(default=False)
     accept_cash_on_delivery = models.BooleanField(default=True)
-    delivery_fee = models.DecimalField(max_digits=8, decimal_places=2, default=0)
-    delivery_radius_km = models.DecimalField(max_digits=5, decimal_places=1, default=Decimal("5.0"))
-    min_order_amount = models.DecimalField(max_digits=8, decimal_places=2, default=0)
+    delivery_fee = models.DecimalField(max_digits=8, decimal_places=2, default=0, validators=[MinValueValidator(0)])
+    delivery_radius_km = models.DecimalField(max_digits=5, decimal_places=1, default=Decimal("5.0"), validators=[MinValueValidator(0)])
+    min_order_amount = models.DecimalField(max_digits=8, decimal_places=2, default=0, validators=[MinValueValidator(0)])
 
     # The restaurant's own Razorpay account for guest payments
     razorpay_key_id = models.CharField(max_length=60, blank=True)
@@ -157,7 +158,7 @@ class MenuItem(models.Model):
     category = models.ForeignKey(Category, on_delete=models.SET_NULL, null=True, blank=True, related_name="items")
     name = models.CharField(max_length=120)
     description = models.CharField(max_length=255, blank=True)
-    price = models.DecimalField(max_digits=9, decimal_places=2)
+    price = models.DecimalField(max_digits=9, decimal_places=2, validators=[MinValueValidator(0)])
     food_type = models.CharField(max_length=8, choices=FOOD_TYPES, default="veg")
     is_available = models.BooleanField(default=True)
     is_featured = models.BooleanField(default=False)
@@ -554,8 +555,8 @@ class InventoryItem(models.Model):
     name = models.CharField(max_length=100)
     unit = models.CharField(max_length=6, choices=UNITS, default="kg")
     quantity = models.DecimalField(max_digits=12, decimal_places=3, default=0)
-    reorder_level = models.DecimalField(max_digits=12, decimal_places=3, default=0)
-    cost_per_unit = models.DecimalField(max_digits=10, decimal_places=2, default=0)
+    reorder_level = models.DecimalField(max_digits=12, decimal_places=3, default=0, validators=[MinValueValidator(0)])
+    cost_per_unit = models.DecimalField(max_digits=10, decimal_places=2, default=0, validators=[MinValueValidator(0)])
     supplier = models.CharField(max_length=100, blank=True)
     updated_at = models.DateTimeField(auto_now=True)
 
@@ -594,9 +595,9 @@ class Coupon(models.Model):
     code = models.CharField(max_length=30)
     description = models.CharField(max_length=140, blank=True)
     discount_type = models.CharField(max_length=8, choices=TYPES, default="percent")
-    value = models.DecimalField(max_digits=8, decimal_places=2)
-    min_order = models.DecimalField(max_digits=8, decimal_places=2, default=0)
-    max_discount = models.DecimalField(max_digits=8, decimal_places=2, default=0, help_text="0 = no cap")
+    value = models.DecimalField(max_digits=8, decimal_places=2, validators=[MinValueValidator(0)])
+    min_order = models.DecimalField(max_digits=8, decimal_places=2, default=0, validators=[MinValueValidator(0)])
+    max_discount = models.DecimalField(max_digits=8, decimal_places=2, default=0, validators=[MinValueValidator(0)], help_text="0 = no cap")
     valid_until = models.DateField(null=True, blank=True)
     is_active = models.BooleanField(default=True)
     times_used = models.PositiveIntegerField(default=0)
